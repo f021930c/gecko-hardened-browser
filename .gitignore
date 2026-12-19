@@ -1,0 +1,20 @@
+# Windows server runtime & build artifacts (published on GitHub Releases)
+windows-server/dist/
+windows-server/config.json
+windows-server/*.log
+
+# Android / Gradle build outputs (published on GitHub Releases)
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/relay/build/
+android-app/local.properties
+android-app/.idea/
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# macOS
+.DS_Store

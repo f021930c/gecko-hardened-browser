@@ -1,0 +1,22 @@
+{
+  "manifest_version": 2,
+  "name": "GeckoHardened Proxy Guard",
+  "version": "1.0.0",
+  "description": "Fail-closed per-request SOCKS5 authenticator and localhost/LAN SSRF blocker.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "proxy-guard@geckohardened.internal"
+    }
+  },
+  "permissions": [
+    "proxy",
+    "webRequest",
+    "webRequestBlocking",
+    "geckoViewAddons",
+    "nativeMessaging",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  }
+}

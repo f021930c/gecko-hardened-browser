@@ -1,0 +1,266 @@
+package server
+
+import (
+	"bufio"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"log"
+	"net"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"testing"
+	"time"
+
+	"gecko-relay/internal/config"
+	"gecko-relay/internal/crypto"
+)
+
+func TestSSRFBlocklist(t *testing.T) {
+	blocked := []string{
+		"127.0.0.1",
+		"127.0.0.53",
+		"10.0.0.1",
+		"172.16.5.4",
+		"192.168.1.254",
+		"169.254.169.254",
+		"100.64.1.10",
+		"0.0.0.0",
+		"::1",
+		"fe80::1",
+		"fd00::1234",
+	}
+	for _, s := range blocked {
+		ip := net.ParseIP(s)
+		if !IsBlockedIP(ip) {
+			t.Errorf("expected IP %s to be blocked by SSRF guard", s)
+		}
+	}
+
+	allowed := []string{"1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"}
+	for _, s := range allowed {
+		ip := net.ParseIP(s)
+		if IsBlockedIP(ip) {
+			t.Errorf("expected public IP %s to be allowed", s)
+		}
+	}
+}
+
+// minimal masked client WebSocket helper for end-to-end Go server verification
+type testWSClient struct {
+	conn net.Conn
+	br   *bufio.Reader
+}
+
+func dialTestWS(t *testing.T, rawURL string, psk []byte, path string) *testWSClient {
+	t.Helper()
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := net.DialTimeout("tcp", u.Host, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonceBytes := make([]byte, 16)
+	_, _ = rand.Read(nonceBytes)
+	nonceHex := hex.EncodeToString(nonceBytes)
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	auth := crypto.ComputeUpgradeHMAC(psk, "GET", path, ts, nonceHex)
+
+	wsKey := base64.StdEncoding.EncodeToString(nonceBytes)
+	req := "GET " + path + " HTTP/1.1\r\n" +
+		"Host: " + u.Host + "\r\n" +
+		"Upgrade: websocket\r\n" +
+		"Connection: Upgrade\r\n" +
+		"Sec-WebSocket-Version: 13\r\n" +
+		"Sec-WebSocket-Key: " + wsKey + "\r\n" +
+		"CF-Access-Client-Id: test-token-id\r\n" +
+		"X-Relay-Timestamp: " + ts + "\r\n" +
+		"X-Relay-Nonce: " + nonceHex + "\r\n" +
+		"X-Relay-Auth: " + auth + "\r\n\r\n"
+	if _, err := conn.Write([]byte(req)); err != nil {
+		t.Fatal(err)
+	}
+	br := bufio.NewReader(conn)
+	statusLine, err := br.ReadString('\n')
+	if err != nil || len(statusLine) < 12 || statusLine[9:12] != "101" {
+		t.Fatalf("expected HTTP 101 upgrade, got %q (err=%v)", statusLine, err)
+	}
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line == "\r\n" {
+			break
+		}
+	}
+	return &testWSClient{conn: conn, br: br}
+}
+
+func (c *testWSClient) writeMaskedBinary(payload []byte) error {
+	var mask [4]byte
+	_, _ = rand.Read(mask[:])
+	var hdr [14]byte
+	hdr[0] = 0x82 // FIN + Binary
+	hdrLen := 2
+	n := len(payload)
+	if n < 126 {
+		hdr[1] = 0x80 | byte(n)
+	} else {
+		hdr[1] = 0x80 | 126
+		binary.BigEndian.PutUint16(hdr[2:4], uint16(n))
+		hdrLen = 4
+	}
+	copy(hdr[hdrLen:hdrLen+4], mask[:])
+	hdrLen += 4
+	if _, err := c.conn.Write(hdr[:hdrLen]); err != nil {
+		return err
+	}
+	masked := make([]byte, n)
+	for i := range payload {
+		masked[i] = payload[i] ^ mask[i&3]
+	}
+	_, err := c.conn.Write(masked)
+	return err
+}
+
+func (c *testWSClient) readServerBinary() ([]byte, error) {
+	var hdr [2]byte
+	if _, err := io.ReadFull(c.br, hdr[:]); err != nil {
+		return nil, err
+	}
+	n := int(hdr[1] & 0x7F)
+	if n == 126 {
+		var ext [2]byte
+		if _, err := io.ReadFull(c.br, ext[:]); err != nil {
+			return nil, err
+		}
+		n = int(binary.BigEndian.Uint16(ext[:]))
+	}
+	buf := make([]byte, n)
+	_, err := io.ReadFull(c.br, buf)
+	return buf, err
+}
+
+func TestEndToEndStatusAndTunnel(t *testing.T) {
+	// Start local echo TCP target (representing remote website; allowPrivate=true only for loopback unit test)
+	echoLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer echoLn.Close()
+	go func() {
+		for {
+			c, aErr := echoLn.Accept()
+			if aErr != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				_, _ = io.Copy(conn, conn)
+			}(c)
+		}
+	}()
+
+	pskHex := "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	pskBytes, _ := hex.DecodeString(pskHex)
+	cfg := &config.Config{
+		ListenAddr:       "127.0.0.1:0",
+		RelayPSK:         pskHex,
+		DialTimeoutSec:   5,
+		AllowPrivateDest: true, // enabled strictly to test local echo target
+	}
+	handler, err := NewRelayHandler(cfg, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(handler.Routes())
+	defer srv.Close()
+
+	// 1. Test /ws/status
+	stClient := dialTestWS(t, srv.URL, pskBytes, "/ws/status")
+	defer stClient.conn.Close()
+
+	clientSalt := make([]byte, 32)
+	_, _ = rand.Read(clientSalt)
+	if err := stClient.writeMaskedBinary(clientSalt); err != nil {
+		t.Fatal(err)
+	}
+	serverSalt, err := stClient.readServerBinary()
+	if err != nil || len(serverSalt) != 32 {
+		t.Fatalf("read serverSalt: %v len=%d", err, len(serverSalt))
+	}
+	c2s, s2c, _ := crypto.DeriveSessionKeys(pskBytes, clientSalt, serverSalt)
+	cSend, _ := crypto.NewFrameCipher(c2s)
+	cRecv, _ := crypto.NewFrameCipher(s2c)
+
+	pingFrame, _ := cSend.Seal([]byte(`{"type":"ping","client_time_ms":12345}`))
+	if err := stClient.writeMaskedBinary(pingFrame); err != nil {
+		t.Fatal(err)
+	}
+	pongEnc, err := stClient.readServerBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pongPlain, err := cRecv.Open(pongEnc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pong statusPong
+	if err := json.Unmarshal(pongPlain, &pong); err != nil || pong.Type != "pong" || pong.ClientTimeMs != 12345 {
+		t.Fatalf("unexpected pong: %s (err=%v)", string(pongPlain), err)
+	}
+
+	// 2. Test /ws/tunnel bidirectional relay
+	tunClient := dialTestWS(t, srv.URL, pskBytes, "/ws/tunnel")
+	defer tunClient.conn.Close()
+	_, _ = rand.Read(clientSalt)
+	_ = tunClient.writeMaskedBinary(clientSalt)
+	serverSalt, err = tunClient.readServerBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2s, s2c, _ = crypto.DeriveSessionKeys(pskBytes, clientSalt, serverSalt)
+	tSend, _ := crypto.NewFrameCipher(c2s)
+	tRecv, _ := crypto.NewFrameCipher(s2c)
+
+	echoPort := uint16(echoLn.Addr().(*net.TCPAddr).Port)
+	hostStr := "127.0.0.1"
+	reqBuf := make([]byte, 2+len(hostStr)+2)
+	reqBuf[0] = 0x01
+	reqBuf[1] = byte(len(hostStr))
+	copy(reqBuf[2:], hostStr)
+	binary.BigEndian.PutUint16(reqBuf[2+len(hostStr):], echoPort)
+
+	encReq, _ := tSend.Seal(reqBuf)
+	_ = tunClient.writeMaskedBinary(encReq)
+
+	encRep, err := tunClient.readServerBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repPlain, err := tRecv.Open(encRep)
+	if err != nil || repPlain[0] != 0x00 {
+		t.Fatalf("connect reply failed: %v %v", err, repPlain)
+	}
+
+	// Send encrypted TCP payload chunk
+	msg := []byte("\x00GET / HTTP/1.1\r\nHost: example.com\r\n\r\n")
+	encData, _ := tSend.Seal(msg)
+	_ = tunClient.writeMaskedBinary(encData)
+
+	echoEnc, err := tunClient.readServerBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	echoPlain, err := tRecv.Open(echoEnc)
+	if err != nil || string(echoPlain) != string(msg) {
+		t.Fatalf("echo mismatch: got %q want %q (err=%v)", string(echoPlain), string(msg), err)
+	}
+}

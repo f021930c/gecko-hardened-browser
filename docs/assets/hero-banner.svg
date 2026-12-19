@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="960" height="240">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B101B" />
+      <stop offset="55%" stop-color="#111C33" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="240" rx="18" fill="url(#bg)" stroke="#1E293B" stroke-width="2" />
+
+  <!-- Subtle grid accent -->
+  <g stroke="#1E293B" stroke-width="1" opacity="0.55">
+    <line x1="0" y1="60" x2="960" y2="60" />
+    <line x1="0" y1="120" x2="960" y2="120" />
+    <line x1="0" y1="180" x2="960" y2="180" />
+    <line x1="220" y1="0" x2="220" y2="240" />
+    <line x1="740" y1="0" x2="740" y2="240" />
+  </g>
+
+  <!-- Encrypted Shield Badge -->
+  <g transform="translate(64, 42)">
+    <path d="M56,10 L104,28 L104,68 C104,100 83,124 56,136 C29,124 8,100 8,68 L8,28 Z"
+          fill="url(#shieldGrad)" stroke="#38BDF8" stroke-width="3" />
+    <path d="M42,64 L42,51 C42,43 48,37 56,37 C64,37 70,43 70,51 L70,64"
+          fill="none" stroke="#22C55E" stroke-width="5.5" stroke-linecap="round" />
+    <rect x="35" y="64" width="42" height="34" rx="6" fill="#22C55E" />
+    <circle cx="56" cy="78" r="4" fill="#0B101B" />
+    <path d="M53.5,81 L58.5,81 L59.5,91 L52.5,91 Z" fill="#0B101B" />
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="206" y="88" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="36" font-weight="800">
+    GeckoHardened
+  </text>
+  <text x="206" y="122" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17" font-weight="500">
+    Fail-Closed Encrypted GeckoView Android Browser + Windows Relay Service
+  </text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(206, 148)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', monospace" font-size="12.5" font-weight="600">
+    <rect x="0" y="0" width="178" height="30" rx="15" fill="#052E16" stroke="#22C55E" stroke-width="1.2" />
+    <circle cx="16" cy="15" r="4.5" fill="#22C55E" />
+    <text x="28" y="19.5" fill="#BBF7D0">WSS + Inner AES-256-GCM</text>
+
+    <rect x="190" y="0" width="188" height="30" rx="15" fill="#172554" stroke="#38BDF8" stroke-width="1.2" />
+    <text x="205" y="19.5" fill="#BAE6FD">Pangolin &amp; Cloudflare ZT</text>
+
+    <rect x="390" y="0" width="154" height="30" rx="15" fill="#1E1B4B" stroke="#818CF8" stroke-width="1.2" />
+    <text x="406" y="19.5" fill="#C7D2FE">100% Remote Exit DNS</text>
+
+    <rect x="556" y="0" width="160" height="30" rx="15" fill="#3B0764" stroke="#C084FC" stroke-width="1.2" />
+    <text x="572" y="19.5" fill="#E9D5FF">Zero Port-Forwarding</text>
+  </g>
+</svg>
