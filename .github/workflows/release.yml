@@ -126,7 +126,7 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.0.0"
+            TAG_NAME="v1.0.1"
           fi
 
           cat << 'EOF' > release-notes.md

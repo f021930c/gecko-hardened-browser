@@ -1,11 +1,14 @@
 package com.geckohardened.browser
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import android.util.Log
 import com.geckohardened.relay.LoopbackCredentials
@@ -16,9 +19,11 @@ import org.json.JSONObject
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.WebExtension
+import java.io.File
 
 /**
- * Enforces the strict 4-stage fail-closed startup invariant:
+ * Enforces the strict 4-stage fail-closed startup invariant ONLY in the main UI process:
+ * 0. Guard against GeckoView child processes (:tab0..:tab39, :gpu, :socket, :utility, :media)
  * 1. Start LoopbackSocks5Server on 127.0.0.1:0 -> obtain (boundPort, user, pass)
  * 2. Write 0600 geckoview-config.yaml with boundPort and hardened Gecko prefs
  * 3. Create GeckoRuntime singleton with configFilePath(yamlAbsolutePath) & no crash reporter
@@ -48,6 +53,17 @@ class BrowserApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // CRITICAL GECKOVIEW MULTI-PROCESS INVARIANT:
+        // ~2s after startup, GeckoRuntime spawns child service processes (:tab0..:tab39, :gpu,
+        // :socket, :utility, :media). Android runs Application.onCreate() in EVERY child process.
+        // Calling GeckoRuntime.create() inside a Gecko child process aborts native GeckoThread
+        // and fork-bombs child processes, force-closing the app after a few seconds!
+        if (!isMainBrowserProcess()) {
+            return
+        }
+
+        installLocalCrashRecorder()
 
         settingsStore = SecureSettingsStore(this)
         tunnelClient = WssAeadTunnelClient()
@@ -79,6 +95,48 @@ class BrowserApplication : Application() {
 
         // Stage 6: Watch network handoffs & captive-portal flags
         registerNetworkMonitor()
+    }
+
+    private fun isMainBrowserProcess(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Process.isIsolated()) return false
+            val procName = getProcessName()
+            return procName == packageName
+        }
+        // Fallback for API 26-27
+        val uidAppId = Process.myUid() % 100_000
+        if (uidAppId in 90_000..99_999) return false
+        val cmdlineProc = runCatching {
+            val raw = File("/proc/self/cmdline").readBytes()
+            val len = raw.indexOfFirst { it == 0.toByte() }.let { if (it == -1) raw.size else it }
+            String(raw, 0, len, Charsets.UTF_8).trim()
+        }.getOrNull()
+        if (!cmdlineProc.isNullOrEmpty()) {
+            return cmdlineProc == packageName
+        }
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val myPid = Process.myPid()
+        val matched = am?.runningAppProcesses?.firstOrNull { it.pid == myPid }?.processName
+        return matched == null || matched == packageName
+    }
+
+    private fun installLocalCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                File(filesDir, LAST_CRASH_FILE).writeText(
+                    "Thread: ${thread.name}\nTime: ${System.currentTimeMillis()}\n" +
+                        Log.getStackTraceString(throwable),
+                    Charsets.UTF_8,
+                )
+            }
+            previous?.uncaughtException(thread, throwable)
+        }
+    }
+
+    fun readLastCrashLog(): String? {
+        val f = File(filesDir, LAST_CRASH_FILE)
+        return if (f.exists()) runCatching { f.readText() }.getOrNull() else null
     }
 
     private fun installProxyGuardExtension() {
@@ -167,5 +225,6 @@ class BrowserApplication : Application() {
         private const val TAG = "GeckoHardenedApp"
         private const val PROXY_GUARD_URI = "resource://android/assets/extensions/proxy-guard/"
         private const val PROXY_GUARD_ID = "proxy-guard@geckohardened.internal"
+        private const val LAST_CRASH_FILE = "last_crash.txt"
     }
 }

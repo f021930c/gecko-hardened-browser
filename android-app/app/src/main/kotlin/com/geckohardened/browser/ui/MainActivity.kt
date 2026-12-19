@@ -7,6 +7,9 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.geckohardened.browser.BrowserApplication
 import com.geckohardened.browser.HardenedSessionFactory
@@ -30,6 +33,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdgeInsets()
 
         geckoSession = HardenedSessionFactory.create(
             runtime = app.geckoRuntime,
@@ -80,6 +84,40 @@ class MainActivity : AppCompatActivity() {
 
         setupControls()
         observeTunnelState()
+    }
+
+    private fun applyEdgeToEdgeInsets() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        val extraTopPx = (10 * resources.displayMetrics.density).toInt()
+        val extraSidePx = (12 * resources.displayMetrics.density).toInt()
+        val bottomPadPx = (6 * resources.displayMetrics.density).toInt()
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, windowInsets ->
+            val sysBars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+
+            // Push top toolbar below Pixel 6 camera punch-hole, clock, and battery icons
+            binding.topBarContainer.setPadding(
+                sysBars.left + extraSidePx,
+                sysBars.top + extraTopPx,
+                sysBars.right + extraSidePx,
+                bottomPadPx,
+            )
+
+            // Push bottom viewport above gesture bar and on-screen keyboard
+            view.setPadding(
+                sysBars.left,
+                0,
+                sysBars.right,
+                maxOf(sysBars.bottom, ime.bottom),
+            )
+            WindowInsetsCompat.CONSUMED
+        }
     }
 
     private fun setupControls() {

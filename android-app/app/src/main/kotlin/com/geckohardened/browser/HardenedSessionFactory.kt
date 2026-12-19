@@ -89,8 +89,20 @@ object HardenedSessionFactory {
             }
         }
 
-        // Prevent unproxied Android DownloadManager leaks: read directly from GeckoView's proxied stream!
+        // Prevent unproxied Android DownloadManager leaks & recover cleanly if OS reclaims a background tab process
         session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCrash(session: GeckoSession) {
+                if (!session.isOpen) {
+                    session.open(runtime)
+                }
+            }
+
+            override fun onKill(session: GeckoSession) {
+                if (!session.isOpen) {
+                    session.open(runtime)
+                }
+            }
+
             override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
                 val bodyStream = response.body
                 if (bodyStream == null) {

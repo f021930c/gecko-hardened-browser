@@ -12,17 +12,10 @@ import org.json.JSONObject
 /**
  * Stores the user's Pangolin / Cloudflare Tunnel URL, 256-bit Relay PSK,
  * and custom edge authentication headers inside Android Keystore-backed EncryptedSharedPreferences.
+ * Includes self-healing recovery if Android Keystore invalidates stale keys across APK reinstalls.
  */
 class SecureSettingsStore(context: Context) {
-    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
-        context,
-        "gecko_hardened_tunnel_prefs",
-        MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    private val prefs: SharedPreferences = openOrRecoverEncryptedPrefs(context.applicationContext)
 
     fun loadTunnelConfig(): TunnelEndpointConfig {
         val url = prefs.getString(KEY_SERVER_URL, "") ?: ""
@@ -67,8 +60,31 @@ class SecureSettingsStore(context: Context) {
     }
 
     companion object {
+        private const val PREFS_FILE = "gecko_hardened_tunnel_prefs"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_RELAY_PSK = "relay_psk_hex"
         private const val KEY_EDGE_HEADERS_JSON = "edge_headers_json"
+
+        private fun openOrRecoverEncryptedPrefs(ctx: Context): SharedPreferences {
+            return try {
+                createEncryptedPrefs(ctx)
+            } catch (_: Exception) {
+                runCatching { ctx.deleteSharedPreferences(PREFS_FILE) }
+                createEncryptedPrefs(ctx)
+            }
+        }
+
+        private fun createEncryptedPrefs(ctx: Context): SharedPreferences {
+            val masterKey = MasterKey.Builder(ctx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            return EncryptedSharedPreferences.create(
+                ctx,
+                PREFS_FILE,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            )
+        }
     }
 }

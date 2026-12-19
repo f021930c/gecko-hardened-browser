@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v1.0.0` Initial Complete Implementation
+## 1. Current Milestone: `v1.0.1` Pixel 6 Multi-Process & Android 15 Insets Fix
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |

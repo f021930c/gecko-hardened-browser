@@ -105,16 +105,36 @@ browser.proxy.onRequest.addListener(
   { urls: ["<all_urls>"] }
 );
 
-// Connect to Kotlin BrowserApplication via GeckoView native messaging
-const nativePort = browser.runtime.connectNative("proxy_config");
-nativePort.onMessage.addListener((msg) => {
-  if (msg && typeof msg.port === "number" && msg.username && msg.password) {
-    proxyConfig = {
-      port: msg.port,
-      username: String(msg.username),
-      password: String(msg.password)
-    };
-    nativePort.postMessage({ type: "proxy_guard_ready", port: proxyConfig.port });
+// Connect to Kotlin BrowserApplication via GeckoView native messaging (with startup-race retry)
+let activePort = null;
+
+function connectToNativeHost() {
+  if (proxyConfig) return;
+  try {
+    const port = browser.runtime.connectNative("proxy_config");
+    activePort = port;
+    port.onMessage.addListener((msg) => {
+      if (msg && typeof msg.port === "number" && msg.username && msg.password) {
+        proxyConfig = {
+          port: msg.port,
+          username: String(msg.username),
+          password: String(msg.password)
+        };
+        port.postMessage({ type: "proxy_guard_ready", port: proxyConfig.port });
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      activePort = null;
+      if (!proxyConfig) {
+        setTimeout(connectToNativeHost, 250);
+      }
+    });
+    port.postMessage({ type: "request_proxy_config" });
+  } catch (_e) {
+    if (!proxyConfig) {
+      setTimeout(connectToNativeHost, 250);
+    }
   }
-});
-nativePort.postMessage({ type: "request_proxy_config" });
+}
+
+connectToNativeHost();
