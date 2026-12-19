@@ -28,6 +28,7 @@ import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class TunnelStream internal constructor(
     private val webSocket: WebSocket,
@@ -259,8 +260,8 @@ class WssAeadTunnelClient {
         val dataChunks = Channel<ByteArray>(capacity = 64)
         val openSignal = Channel<Unit>(capacity = 1)
 
-        @Volatile var recvCipher: FrameCipher? = null
-        @Volatile var handshakeComplete = false
+        val recvCipherRef = AtomicReference<FrameCipher?>(null)
+        val handshakeComplete = AtomicBoolean(false)
 
         val ws = okHttp.newWebSocket(
             request,
@@ -271,12 +272,12 @@ class WssAeadTunnelClient {
 
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                     val raw = bytes.toByteArray()
-                    if (!handshakeComplete) {
+                    if (!handshakeComplete.get()) {
                         handshakeFrames.trySend(raw)
                         return
                     }
                     try {
-                        val cipher = recvCipher ?: throw IOException("Missing receive cipher")
+                        val cipher = recvCipherRef.get() ?: throw IOException("Missing receive cipher")
                         val plain = cipher.open(raw)
                         if (plain.isEmpty()) return
                         when (plain[0].toInt() and 0xFF) {
@@ -336,7 +337,7 @@ class WssAeadTunnelClient {
             val keys = AeadProtocol.deriveSessionKeys(psk, clientSalt, serverSalt)
             val sendCipher = FrameCipher(keys.clientToServerKey)
             val rCipher = FrameCipher(keys.serverToClientKey)
-            recvCipher = rCipher
+            recvCipherRef.set(rCipher)
 
             // 2. Send encrypted Connect Request (seq = 0)
             val reqPlain = ByteArray(2 + hostBytes.size + 2)
@@ -366,7 +367,7 @@ class WssAeadTunnelClient {
                 throw RemoteDialRejectedException(status, errMsg)
             }
 
-            handshakeComplete = true
+            handshakeComplete.set(true)
             return TunnelStream(ws, sendCipher, dataChunks)
         } catch (e: Exception) {
             runCatching { ws.close(1000, "handshake failed") }

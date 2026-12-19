@@ -42,6 +42,10 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
+                override fun onCanGoBackChanged(canGoBack: Boolean) {
+                    canGoBackInSession = canGoBack
+                }
+
                 override fun onProgressChanged(progress: Int) {
                     binding.pageProgress.progress = progress
                     binding.pageProgress.visibility = if (progress in 1..99) View.VISIBLE else View.GONE
@@ -72,14 +76,6 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
-        geckoSession.historyDelegate = object : GeckoSession.HistoryDelegate {
-            override fun onHistoryStateChange(
-                session: GeckoSession,
-                historyList: GeckoSession.HistoryDelegate.HistoryList,
-            ) {
-                canGoBackInSession = historyList.currentIndex > 0
-            }
-        }
         binding.geckoView.setSession(geckoSession)
 
         setupControls()

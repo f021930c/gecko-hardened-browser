@@ -23,6 +23,7 @@ object HardenedSessionFactory {
 
     interface SessionCallbacks {
         fun onUrlChanged(url: String)
+        fun onCanGoBackChanged(canGoBack: Boolean)
         fun onProgressChanged(progress: Int)
         fun onBlockedExternalScheme(uri: String)
         fun onSafeDownloadSaved(file: File)
@@ -53,6 +54,10 @@ object HardenedSessionFactory {
                 if (!url.isNullOrBlank()) {
                     callbacks.onUrlChanged(url)
                 }
+            }
+
+            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+                callbacks.onCanGoBackChanged(canGoBack)
             }
 
             override fun onLoadRequest(
