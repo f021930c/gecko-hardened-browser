@@ -2,9 +2,11 @@ package com.geckohardened.browser
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.provider.Settings
 import android.util.Log
 import com.geckohardened.relay.LoopbackCredentials
 import com.geckohardened.relay.LoopbackSocks5Server
@@ -148,14 +150,15 @@ class BrowserApplication : Application() {
     }
 
     /**
-     * Launches Android's isolated OS Captive Portal Login sandbox so hotel/airport Wi-Fi
-     * can be unlocked without ever exposing our hardened GeckoView profile to direct Wi-Fi.
+     * Opens Android's system Wi-Fi settings panel so hotel/airport Wi-Fi captive portals
+     * can be unlocked via Android's isolated OS portal flow without exposing GeckoView tabs.
      */
     fun launchIsolatedSystemCaptivePortalLogin(): Boolean {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-        val targetNet = captiveNetwork ?: cm.activeNetwork ?: return false
         return runCatching {
-            cm.startCaptivePortalApp(targetNet)
+            val intent = Intent(Settings.ACTION_WIFI_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
             true
         }.getOrDefault(false)
     }
