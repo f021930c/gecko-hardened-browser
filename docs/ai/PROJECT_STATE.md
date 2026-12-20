@@ -21,7 +21,7 @@
 - **Non-Gecko Escape Locks:** External Android schemes (`intent://`, `market://`, `mailto:`, `tel:`) denied in `NavigationDelegate`; external downloads streamed from GeckoView's proxied `WebResponse.body` rather than Android's unproxied `DownloadManager`.
 
 ## 3. GitHub Repository & Automated Releases
-- **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Private)
+- **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
 - **Automated Downloads (`.github/workflows/release.yml`):** Every push to `main` or `v*` tag runs Go race-detector tests + cross-compiles `gecko-relay-windows-x64.exe`, runs Kotlin JUnit protocol/YAML tests + builds signed `GeckoHardened-android.apk` (GeckoView `135.0.20250216192613`, JDK 17, Gradle 8.10.2), and publishes both binaries + `SHA256SUMS.txt` to GitHub Releases.
 - **Potential Future Enhancements (On User Request Only):**
   - Multiplex multiple TCP streams over a small pool of persistent `/ws/tunnel` WebSockets (`yamux`/stream-ID framing) to reduce HTTP Upgrade RTT on heavy pages.

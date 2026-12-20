@@ -19,7 +19,7 @@
 | :--- | :--- | :---: | :--- |
 | 🪟 **Windows Server** | **Relay Executable & Native Service**<br/><sub>Runs interactively or installs as `GeckoRelayService` on `127.0.0.1:8787`</sub> | [![Download Windows EXE](https://img.shields.io/badge/Download-.EXE_(Windows_x64)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](../../releases/latest/download/gecko-relay-windows-x64.exe) | Windows 10 / 11 / Server (64-bit) |
 | 🤖 **Android App** | **GeckoHardened Browser APK**<br/><sub>Signed release APK with URL setup, custom token headers & live status pill</sub> | [![Download Android APK](https://img.shields.io/badge/Download-.APK_(Android_8.0%2B)-22C55E?style=for-the-badge&logo=android&logoColor=white)](../../releases/latest/download/GeckoHardened-android.apk) | Android 8.0+ (`minSdk 26`) |
-| 🔐 **Checksums & Debug** | **Release Notes, Debug APK & `SHA256SUMS.txt`** | [![View Latest Release](https://img.shields.io/badge/Releases-All_Assets_%26_SHA256-334155?style=for-the-badge&logo=github&logoColor=white)](../../releases/latest) | *(Sign in to GitHub on device for private repo downloads)* |
+| 🔐 **Checksums & Debug** | **Release Notes, Debug APK & `SHA256SUMS.txt`** | [![View Latest Release](https://img.shields.io/badge/Releases-All_Assets_%26_SHA256-334155?style=for-the-badge&logo=github&logoColor=white)](../../releases/latest) | Direct 1-tap download (no login required) |
 
 </div>
 
