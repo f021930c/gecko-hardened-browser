@@ -167,7 +167,9 @@ func (h *RelayHandler) handleStatusWS(w http.ResponseWriter, r *http.Request) {
 
 	recvCipher, sendCipher, err := h.handshakeAEAD(conn)
 	if err != nil {
-		h.logger.Printf("[STATUS] handshake error: %v", err)
+		if !errors.Is(err, io.EOF) {
+			h.logger.Printf("[STATUS] handshake error: %v", err)
+		}
 		return
 	}
 	h.logger.Printf("[STATUS] client connected (%s)", r.RemoteAddr)

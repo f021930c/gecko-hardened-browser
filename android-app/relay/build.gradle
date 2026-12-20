@@ -1,0 +1,35 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+plugins {
+    alias libs.plugins.android.library
+}
+
+android {
+    namespace = 'com.geckohardened.relay'
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+        targetCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+    }
+
+    buildToolsVersion = rootProject.config.buildToolsVersion
+    compileSdk {
+        version = release(rootProject.config.compileSdkMajorVersion) {
+            minorApiLevel = rootProject.config.compileSdkMinorVersion
+        }
+    }
+
+    defaultConfig {
+        minSdk = rootProject.config.minSdkVersion
+        consumerProguardFiles "consumer-rules.pro"
+    }
+}
+
+dependencies {
+    implementation libs.kotlinx.coroutines.core
+    implementation libs.okhttp
+    implementation libs.okio
+    testImplementation libs.junit
+}

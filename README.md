@@ -9,7 +9,7 @@
 ![Ingress](https://img.shields.io/badge/Zero_Port--Forwarding-Pangolin_%7C_Cloudflare_ZT-38bdf8?style=flat-square)
 ![Engine](https://img.shields.io/badge/Engine-Mozilla_GeckoView_Hardened-6366f1?style=flat-square)
 
-### Hardened fail-closed **GeckoView** Android browser paired with a zero-port-forwarding **Windows Relay Service (`gecko-relay.exe`)** over **Pangolin** or **Cloudflare Zero Trust**.
+### Full-featured **Mozilla Firefox Reference Browser (`MPL-2.0`)** hardened to run fail-closed through a zero-port-forwarding **Windows Relay Service (`gecko-relay.exe`)** over **Pangolin** or **Cloudflare Zero Trust**.
 
 ---
 
@@ -17,9 +17,10 @@
 
 | Platform | Package | Direct Download | Requirements |
 | :--- | :--- | :---: | :--- |
+| 🤖 **Android (Pixel / ARM64)** | **GeckoHardened Firefox (`arm64-v8a`) — Recommended**<br/><sub>~95 MB fast download • Full Firefox tabs, Private Mode, Add-ons, Reader View & live tunnel bar</sub> | [![Download ARM64 APK](https://img.shields.io/badge/Download-.APK_(ARM64_Recommended)-22C55E?style=for-the-badge&logo=firefox-browser&logoColor=white)](../../releases/latest/download/GeckoHardened-arm64-v8a.apk) | Pixel 6+ & modern 64-bit Android 8.0+ |
+| 🤖 **Android (Universal)** | **GeckoHardened Firefox (Universal APK)**<br/><sub>Includes `arm64-v8a`, `armeabi-v7a`, and `x86_64` in one package</sub> | [![Download Universal APK](https://img.shields.io/badge/Download-.APK_(Universal)-15803D?style=for-the-badge&logo=android&logoColor=white)](../../releases/latest/download/GeckoHardened-android.apk) | Any Android 8.0+ device or emulator |
 | 🪟 **Windows Server** | **Relay Executable & Native Service**<br/><sub>Runs interactively or installs as `GeckoRelayService` on `127.0.0.1:8787`</sub> | [![Download Windows EXE](https://img.shields.io/badge/Download-.EXE_(Windows_x64)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](../../releases/latest/download/gecko-relay-windows-x64.exe) | Windows 10 / 11 / Server (64-bit) |
-| 🤖 **Android App** | **GeckoHardened Browser APK**<br/><sub>Signed release APK with URL setup, custom token headers & live status pill</sub> | [![Download Android APK](https://img.shields.io/badge/Download-.APK_(Android_8.0%2B)-22C55E?style=for-the-badge&logo=android&logoColor=white)](../../releases/latest/download/GeckoHardened-android.apk) | Android 8.0+ (`minSdk 26`) |
-| 🔐 **Checksums & Debug** | **Release Notes, Debug APK & `SHA256SUMS.txt`** | [![View Latest Release](https://img.shields.io/badge/Releases-All_Assets_%26_SHA256-334155?style=for-the-badge&logo=github&logoColor=white)](../../releases/latest) | Direct 1-tap download (no login required) |
+| 🔐 **Checksums** | **Release Notes & `SHA256SUMS.txt`** | [![View Latest Release](https://img.shields.io/badge/Releases-All_Assets_%26_SHA256-334155?style=for-the-badge&logo=github&logoColor=white)](../../releases/latest) | Direct 1-tap download (no login required) |
 
 </div>
 

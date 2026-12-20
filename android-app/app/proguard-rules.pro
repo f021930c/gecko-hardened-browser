@@ -1,8 +1,11 @@
-# CRITICAL: GeckoRuntime DebugConfig.fromFile() uses SnakeYAML to parse configFilePath YAML.
-# Stripping SnakeYAML in release builds breaks geckoview-config.yaml loading!
+# Keep line numbers for clean crash diagnostics without leaking external telemetry
+-keepattributes SourceFile,LineNumberTable
+
+# CRITICAL: GeckoRuntime DebugConfig.fromFile() uses SnakeYAML reflection to parse geckoview-config.yaml!
 -keep class org.yaml.snakeyaml.** { *; }
 -dontwarn org.yaml.snakeyaml.**
+-keep class org.mozilla.gecko.util.DebugConfig { *; }
+-keep class org.mozilla.gecko.util.DebugConfig$* { *; }
 
-# Keep GeckoView JNI annotations & runtime bridges
--keep class org.mozilla.gecko.** { *; }
--keep class org.mozilla.geckoview.** { *; }
+# Keep relay module classes
+-keep class com.geckohardened.relay.** { *; }

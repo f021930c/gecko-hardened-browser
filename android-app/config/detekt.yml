@@ -1,0 +1,125 @@
+comments:
+  AbsentOrWrongFileLicense:
+    active: true
+    licenseTemplate: |
+      /* This Source Code Form is subject to the terms of the Mozilla Public
+       * License, v. 2.0. If a copy of the MPL was not distributed with this
+       * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+  OutdatedDocumentation:
+    active: true
+    matchTypeParameters: false
+  UndocumentedPublicClass:
+    active: true
+    ignoreDefaultCompanionObject: true
+  UndocumentedPublicFunction:
+    active: true
+
+complexity:
+  CyclomaticComplexMethod:
+    allowedComplexity: 17
+    ignoreSingleWhenExpression: true
+  LongMethod:
+    allowedLines: 74
+  LongParameterList:
+    allowedFunctionParameters: 7
+    ignoreDefaultParameters: true
+  TooManyFunctions:
+    allowedFunctionsPerFile: 25
+    allowedFunctionsPerClass: 25
+    allowedFunctionsPerInterface: 25
+    allowedFunctionsPerObject: 25
+
+coroutines:
+  InjectDispatcher:
+    active: false
+  RedundantSuspendModifier:
+    active: false
+  SleepInsteadOfDelay:
+    active: false
+  SuspendFunWithFlowReturnType:
+    active: false
+
+exceptions:
+  ExceptionRaisedInUnexpectedLocation:
+    active: false
+  InstanceOfCheckForException:
+    active: false
+  RethrowCaughtException:
+    active: false
+  SwallowedException:
+    active: false
+  ThrowingExceptionsWithoutMessageOrCause:
+    active: false
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  InvalidPackageDeclaration:
+    active: false
+  MemberNameEqualsClassName:
+    active: false
+  NoNameShadowing:
+    active: false
+
+potential-bugs:
+  AvoidReferentialEquality:
+    active: false
+  HasPlatformType:
+    active: false
+  IgnoredReturnValue:
+    active: false
+  ImplicitDefaultLocale:
+    active: false
+  UnreachableCatchBlock:
+    active: false
+  UnusedUnaryOperator:
+    active: false
+  UselessPostfixExpression:
+    active: false
+
+standard-library:
+  MapGetWithNotNullAssertionOperator:
+    active: false
+  RedundantHigherOrderMapUsage:
+    active: false
+  UnnecessaryFilter:
+    active: false
+  UseAnyOrNoneInsteadOfFind:
+    active: false
+  UseCheckOrError:
+    active: false
+  UseIsNullOrEmpty:
+    active: false
+
+style:
+  BracesOnIfStatements:
+    active: true
+    singleLine: 'consistent'
+  CollapsibleIfStatements:
+    active: true
+  DestructuringDeclarationWithTooManyEntries:
+    active: false
+  ExplicitItLambdaParameter:
+    active: false
+  ForbiddenSuppress:
+    active: true
+    rules: ['LongMethod', 'MagicNumber']
+  ForbiddenVoid:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  MagicNumber:
+    ignoreEnums: true
+    ignoreNumbers: ['-1', '0', '1', '2', '60', '1000']
+  NoTabs:
+    active: true
+  ObjectLiteralToLambda:
+    active: false
+  ReturnCount:
+    max: 3
+  SpacingAfterPackageAndImports:
+    active: true
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Composable']
+  UseArrayLiteralsInAnnotations:
+    active: false

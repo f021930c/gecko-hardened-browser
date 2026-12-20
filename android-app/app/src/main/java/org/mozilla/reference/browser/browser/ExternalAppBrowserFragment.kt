@@ -1,0 +1,129 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+package org.mozilla.reference.browser.browser
+
+import android.os.Bundle
+import android.view.View
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import mozilla.components.browser.toolbar.BrowserToolbar
+import mozilla.components.concept.engine.EngineView
+import mozilla.components.concept.engine.manifest.WebAppManifest
+import mozilla.components.feature.customtabs.CustomTabWindowFeature
+import mozilla.components.feature.pwa.ext.getWebAppManifest
+import mozilla.components.feature.pwa.ext.putWebAppManifest
+import mozilla.components.feature.pwa.feature.WebAppActivityFeature
+import mozilla.components.feature.pwa.feature.WebAppHideToolbarFeature
+import mozilla.components.feature.pwa.feature.WebAppSiteControlsFeature
+import mozilla.components.support.base.feature.UserInteractionHandler
+import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
+import mozilla.components.support.ktx.android.arch.lifecycle.addObservers
+import org.mozilla.reference.browser.R
+import org.mozilla.reference.browser.ext.requireComponents
+
+/** Fragment used for browsing within an external app, such as for custom tabs and PWAs. */
+class ExternalAppBrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
+    private val customTabsIntegration = ViewBoundFeatureWrapper<CustomTabsIntegration>()
+    private val windowFeature = ViewBoundFeatureWrapper<CustomTabWindowFeature>()
+    private val hideToolbarFeature = ViewBoundFeatureWrapper<WebAppHideToolbarFeature>()
+
+    private val toolbar: BrowserToolbar
+        get() = requireView().findViewById(R.id.toolbar)
+
+    private val engineView: EngineView
+        get() = requireView().findViewById<View>(R.id.engineView) as EngineView
+
+    private val manifest: WebAppManifest?
+        get() = arguments?.getWebAppManifest()
+
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+
+        val manifest = this.manifest
+        val sessionId = requireNotNull(this.sessionId)
+
+        customTabsIntegration.bind(
+            view,
+            CustomTabsIntegration(
+                requireContext(),
+                requireComponents.core.store,
+                toolbar,
+                engineView,
+                requireComponents.useCases.sessionUseCases,
+                requireComponents.useCases.customTabsUseCases,
+                sessionId,
+                activity,
+            ),
+        )
+
+        windowFeature.bind(
+            view,
+            CustomTabWindowFeature(
+                requireActivity(),
+                requireComponents.core.store,
+                sessionId,
+            ),
+        )
+
+        hideToolbarFeature.bind(
+            toolbar,
+            WebAppHideToolbarFeature(
+                requireComponents.core.store,
+                requireComponents.core.customTabsStore,
+                sessionId,
+                manifest,
+                scope = viewLifecycleOwner.lifecycleScope,
+            ) { toolbarVisible ->
+                toolbar.isVisible = toolbarVisible
+                webAppToolbarShouldBeVisible = toolbarVisible
+                if (!toolbarVisible) engineView.setDynamicToolbarMaxHeight(0)
+            },
+        )
+
+        if (manifest != null) {
+            val activity = requireActivity()
+
+            activity.lifecycle.addObservers(
+                WebAppActivityFeature(
+                    activity,
+                    requireComponents.core.icons,
+                    manifest,
+                ),
+                WebAppSiteControlsFeature(
+                    requireContext().applicationContext,
+                    requireComponents.core.store,
+                    requireComponents.useCases.sessionUseCases.reload,
+                    sessionId,
+                    manifest,
+                    notificationsDelegate = requireComponents.notificationsDelegate,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Calls [onBackPressed] for features in the base class first, before trying to call the custom tab
+     * [UserInteractionHandler].
+     */
+    override fun onBackPressed(): Boolean = super.onBackPressed() || customTabsIntegration.onBackPressed()
+
+    companion object {
+        /**
+         * Passes everything through the arguments bundle so the fragment can be recreated by the system after process
+         * death without losing its session or web app manifest.
+         */
+        fun create(sessionId: String, manifest: WebAppManifest?) =
+            ExternalAppBrowserFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putSessionId(sessionId)
+                        putWebAppManifest(manifest)
+                    }
+            }
+    }
+}

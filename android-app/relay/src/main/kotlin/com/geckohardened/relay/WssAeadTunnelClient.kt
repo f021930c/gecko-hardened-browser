@@ -98,22 +98,47 @@ class WssAeadTunnelClient {
     }
 
     fun notifyCaptivePortal(isCaptive: Boolean) {
+        val changed = (captivePortalDetected != isCaptive)
         captivePortalDetected = isCaptive
         if (isCaptive) {
+            statusLoopJob?.cancel()
+            runCatching { activeStatusWs?.close(1000, "captive portal") }
+            activeStatusWs = null
             _state.value = TunnelState.Blocked(
                 reason = "Captive Portal detected on Wi-Fi — encrypted tunnel blocked (fail-closed).",
                 isCaptivePortal = true,
             )
-        } else if (activeConfig?.isComplete() == true && _state.value is TunnelState.Blocked) {
-            reconnectNow()
+        } else if (changed && activeConfig?.isComplete() == true) {
+            reconnectIfDisconnected()
         }
     }
 
     fun updateConfig(config: TunnelEndpointConfig?) {
+        val prev = activeConfig
         activeConfig = config
+        if (prev == config && (_state.value is TunnelState.Connected || _state.value is TunnelState.Connecting)) {
+            return
+        }
         reconnectNow()
     }
 
+    /**
+     * Triggered by Android NetworkCallback.onAvailable — never aborts an active handshake
+     * or healthy Connected socket (preventing mid-handshake salt EOF storms).
+     */
+    @Synchronized
+    fun reconnectIfDisconnected() {
+        val cfg = activeConfig ?: return
+        if (!cfg.isComplete() || captivePortalDetected) return
+        val current = _state.value
+        val jobAlive = statusLoopJob?.isActive == true
+        if (jobAlive && (current is TunnelState.Connected || current is TunnelState.Connecting)) {
+            return
+        }
+        reconnectNow()
+    }
+
+    @Synchronized
     fun reconnectNow() {
         statusLoopJob?.cancel()
         runCatching { activeStatusWs?.close(1000, "reconfiguring") }

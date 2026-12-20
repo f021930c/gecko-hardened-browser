@@ -1,0 +1,100 @@
+pluginManagement {
+    repositories {
+        // Without these, plugin resolution reaches past the local Nexus in CI to
+        // the real repositories, and whatever it fetches is missing from the
+        // android-gradle-dependencies artifact.
+        def googleRepo = providers.gradleProperty("googleRepo")
+        if (googleRepo.present) {
+            maven {
+                name = "Google"
+                url = googleRepo.get()
+                allowInsecureProtocol = true // Local Nexus in CI uses HTTP
+            }
+        } else {
+            google()
+        }
+
+        def centralRepo = providers.gradleProperty("centralRepo")
+        if (centralRepo.present) {
+            maven {
+                name = "MavenCentral"
+                url = centralRepo.get()
+                allowInsecureProtocol = true // Local Nexus in CI uses HTTP
+            }
+        } else {
+            mavenCentral()
+        }
+
+        // Spotless publishes its plugin marker only to the plugin portal.
+        def pluginRepo = providers.gradleProperty("pluginRepo")
+        if (pluginRepo.present) {
+            maven {
+                name = "GradlePlugins"
+                url = pluginRepo.get()
+                allowInsecureProtocol = true // Local Nexus in CI uses HTTP
+            }
+        } else {
+            gradlePluginPortal()
+        }
+    }
+}
+
+include ':relay'
+include ':app'
+
+gradle.projectsLoaded {
+    gradle.rootProject.ext.config = [
+        buildToolsVersion: "37.0.0",
+        compileSdkMajorVersion: 37,
+        compileSdkMinorVersion: 2,
+        minSdkVersion: 26,
+        targetSdkVersion: 37,
+        jvmTargetCompatibility: 17,
+    ]
+}
+
+def log(message) {
+    logger.lifecycle("[settings] ${message}")
+}
+
+def runCmd(cmd, workingDir, successMessage) {
+    def exec = providers.exec {
+        commandLine(cmd)
+        setWorkingDir(file(workingDir))
+        ignoreExitValue = true
+    }
+    print exec.standardOutput.asText.get()
+    System.err.print exec.standardError.asText.get()
+    int exitValue = exec.result.get().exitValue
+    if (exitValue != 0) {
+        throw new GradleException("Process '${cmd}' finished with non-zero exit value ${exitValue}")
+    }
+    log(successMessage)
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Local Development overrides
+//////////////////////////////////////////////////////////////////////////
+
+if (file('local.properties').canRead()) {
+    def localProperties = new Properties()
+    file('local.properties').withInputStream { localProperties.load(it) }
+    log('Loaded local.properties')
+
+    localProperties.each { prop ->
+        gradle.ext.set("localProperties.${prop.key}", prop.value)
+    }
+
+    ['application-services', 'android-components'].each { name ->
+        String setting = "autoPublish.${name}.dir"
+        String localPath = localProperties.getProperty(setting)
+        if (localPath != null) {
+            log("Enabling automatic publication of $name from: $localPath")
+            runCmd(["./automation/publish_to_maven_local_if_modified.py"], localPath, "Published $name for local development.")
+        } else {
+            log("Disabled auto-publication of $name. Enable it by setting '$setting' in local.properties")
+        }
+    }
+} else {
+    log('Missing local.properties; see https://github.com/mozilla-mobile/fenix/blob/master/README.md#local-properties-helpers for instructions.')
+}

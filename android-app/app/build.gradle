@@ -1,0 +1,335 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+plugins {
+    alias libs.plugins.android.application
+    alias libs.plugins.compose.compiler
+    alias libs.plugins.dependency.analysis
+    alias libs.plugins.detekt
+}
+
+import com.android.build.api.variant.BuildConfigField
+import com.android.build.api.variant.FilterConfiguration
+import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+
+// A "unique" versionCode for nightly builds, composed as yDDDHHmm:
+//  * y    = years since 2018, when Reference Browser was first released
+//  * DDD  = day of the year, zero-padded (one digit shorter than month + day)
+//  * HHmm = hour and minute; no seconds, so this assumes two nightly builds never start in the same minute
+// For example, September 6th 2018 at 9:41 am gives 2490941 (0-249-09-41).
+//
+// The result depends on the timezone, which is fixed on the build servers that make these builds. Debug builds
+// use a fixed versionCode instead so they do not defeat the build system's caching.
+def now = LocalDateTime.now()
+def baseVersionCode = (now.year - 2018) * 10_000_000 + now.dayOfYear * 10_000 + now.hour * 100 + now.minute
+println("Generated versionCode: $baseVersionCode")
+
+androidComponents {
+    beforeVariants(selector().all()) { variantBuilder ->
+        if (variantBuilder.buildType == "release") {
+            variantBuilder.enable = false
+        }
+    }
+
+    def sentryTokenFile = providers.fileContents(rootProject.layout.projectDirectory.file(".sentry_token")).asText
+    String sentryToken = sentryTokenFile.map { '"' + it.trim() + '"' }.getOrElse("null")
+    if (sentryTokenFile.present) {
+        println("(Added Sentry token from file)")
+    }
+    boolean crashReporting = providers.gradleProperty("crashReportEnabled").orNull == "true"
+    boolean telemetry = providers.gradleProperty("telemetry").orNull == "true"
+    boolean official = providers.gradleProperty("official").present || gradle.hasProperty("localProperties.official")
+    boolean aab = providers.gradleProperty("aab").present
+    String versionName = providers.gradleProperty("versionName").getOrElse("")
+
+    onVariants(selector().all()) { variant ->
+        variant.buildConfigFields.put("SENTRY_TOKEN",
+                new BuildConfigField("String", sentryToken, "Sentry Token"))
+        variant.buildConfigFields.put("CRASH_REPORTING_ENABLED",
+                new BuildConfigField("boolean", crashReporting.toString(), "Crash Reporting"))
+        variant.buildConfigFields.put("TELEMETRY_ENABLED",
+                new BuildConfigField("boolean", telemetry.toString(), "Telemetry"))
+        variant.buildConfigFields.put("MOZILLA_OFFICIAL",
+                new BuildConfigField("Boolean", official.toString(), "Official Build"))
+
+        if (variant.buildType == "nightly") {
+            def baseCode = baseVersionCode + baseVersionCode % 2 // Ensure even
+
+            variant.outputs.each { output ->
+                def abiName = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+                def addedCode = aab ? 1 : ([x86_64: 6, 'arm64-v8a': 2][abiName] ?: 0)
+
+                output.versionCode.set(baseCode + addedCode)
+                output.versionName.set(versionName)
+            }
+        }
+    }
+}
+
+android {
+    compileOptions {
+        sourceCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+        targetCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+    }
+
+    buildToolsVersion = rootProject.config.buildToolsVersion
+    compileSdk {
+        version = release(rootProject.config.compileSdkMajorVersion) {
+            minorApiLevel = rootProject.config.compileSdkMinorVersion
+        }
+    }
+
+    defaultConfig {
+        applicationId = "com.geckohardened.browser"
+        minSdk = rootProject.config.minSdkVersion
+        targetSdk = rootProject.config.targetSdkVersion
+        versionCode = 1
+        // Year and week of year: old builds are easy to spot while the version stays the same all week, so tools
+        // like Sentry do not fill up with versions.
+        versionName = new SimpleDateFormat("1.0.yyww", Locale.US).format(new Date())
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments clearPackageData: 'true'
+    }
+
+    buildFeatures {
+        buildConfig = true
+        compose = true
+        viewBinding = true
+    }
+
+    signingConfigs {
+        ciRelease {
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+        }
+        nightly {
+            minifyEnabled = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            matchingFallbacks = ['release'] // Use on the "release" build type in dependencies (AARs)
+
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                signingConfig = signingConfigs.ciRelease
+            } else {
+                signingConfig = signingConfigs.debug
+            }
+
+            if (gradle.hasProperty("localProperties.debuggable")) {
+                debuggable = true
+            }
+        }
+    }
+
+    testOptions {
+        execution = 'ANDROIDX_TEST_ORCHESTRATOR'
+        animationsDisabled = true
+    }
+
+    lint {
+        lintConfig = file("lint.xml")
+        disable += ['GradleDependency', 'AndroidGradlePluginVersion']
+        warningsAsErrors = false
+        abortOnError = false
+    }
+
+    splits {
+        abi {
+            enable = true
+
+            reset()
+
+            include "armeabi-v7a", "arm64-v8a", "x86_64"
+            universalApk true
+        }
+    }
+
+    namespace = 'org.mozilla.reference.browser'
+}
+
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = false
+    }
+}
+
+detekt {
+    config.setFrom(rootProject.file("config/detekt.yml"))
+    buildUponDefaultConfig = true
+}
+
+// Select the Glean from GeckoView.
+// `service-sync-logins` requires Glean, which pulls in glean-native,
+// but that's also provided by geckoview-omni, so now we need to select which one to use.
+project.configurations.configureEach {
+    resolutionStrategy.capabilitiesResolution.withCapability("org.mozilla.telemetry:glean-native") {
+        def toBeSelected = candidates.find { it.id instanceof ModuleComponentIdentifier && it.id.module.contains('geckoview') }
+        if (toBeSelected != null) {
+            select(toBeSelected)
+        }
+        because 'use GeckoView Glean instead of standalone Glean'
+    }
+}
+
+dependencies {
+    implementation project(':relay')
+    implementation libs.snakeyaml
+    implementation libs.okhttp
+    implementation libs.androidx.activity
+    implementation libs.androidx.annotation
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.browser
+    implementation libs.androidx.cardview
+    implementation libs.androidx.constraintlayout
+    implementation libs.androidx.coordinatorlayout
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.fragment
+    implementation libs.androidx.lifecycle.common
+    implementation libs.androidx.lifecycle.process
+    implementation libs.androidx.lifecycle.viewmodel
+    implementation libs.androidx.preference.ktx
+    implementation libs.androidx.recyclerview
+    implementation libs.androidx.swiperefreshlayout
+
+    implementation platform(libs.androidx.compose.bom)
+    implementation libs.androidx.compose.runtime
+    implementation libs.androidx.compose.ui.base
+    implementation libs.androidx.compose.ui.graphics
+    implementation libs.androidx.compose.ui.tooling
+
+    implementation libs.google.material
+    implementation libs.jspecify
+    implementation libs.kotlinx.coroutines.core
+
+    implementation libs.mozilla.browser.domains
+    implementation libs.mozilla.browser.engine.gecko
+    implementation libs.mozilla.browser.errorpages
+    implementation libs.mozilla.browser.icons
+    implementation libs.mozilla.browser.menu
+    implementation libs.mozilla.browser.menu2
+    implementation libs.mozilla.browser.session.storage
+    implementation libs.mozilla.browser.state
+    implementation libs.mozilla.browser.storage.sync
+    implementation libs.mozilla.browser.tabstray
+    implementation libs.mozilla.browser.thumbnails
+    implementation libs.mozilla.browser.toolbar
+
+    implementation libs.mozilla.compose.awesomebar
+
+    implementation libs.mozilla.concept.awesomebar
+    implementation libs.mozilla.concept.base
+    implementation libs.mozilla.concept.engine
+    implementation libs.mozilla.concept.fetch
+    implementation libs.mozilla.concept.firefox.accounts
+    implementation libs.mozilla.concept.menu
+    implementation libs.mozilla.concept.push
+    implementation libs.mozilla.concept.storage
+    implementation libs.mozilla.concept.sync
+    implementation libs.mozilla.concept.toolbar
+
+    implementation libs.mozilla.feature.accounts.base
+    implementation libs.mozilla.feature.accounts.push
+    implementation libs.mozilla.feature.addons
+    implementation libs.mozilla.feature.app.links
+    implementation libs.mozilla.feature.awesomebar
+    implementation libs.mozilla.feature.autofill
+    implementation libs.mozilla.feature.contextmenu
+    implementation libs.mozilla.feature.customtabs
+    implementation libs.mozilla.feature.downloads
+    implementation libs.mozilla.feature.findinpage
+    implementation libs.mozilla.feature.intent
+    implementation libs.mozilla.feature.media
+    implementation libs.mozilla.feature.pictureinpicture
+    implementation libs.mozilla.feature.prompts
+    implementation libs.mozilla.feature.push
+    implementation libs.mozilla.feature.pwa
+    implementation libs.mozilla.feature.qr
+    implementation libs.mozilla.feature.readerview
+    implementation libs.mozilla.feature.search
+    implementation libs.mozilla.feature.session
+    implementation libs.mozilla.feature.sitepermissions
+    implementation libs.mozilla.feature.syncedtabs
+    implementation libs.mozilla.feature.tabs
+    implementation libs.mozilla.feature.toolbar
+    implementation libs.mozilla.feature.webauthn
+    implementation libs.mozilla.feature.webcompat
+    implementation libs.mozilla.feature.webnotifications
+
+    implementation libs.mozilla.lib.crash.base
+    implementation libs.mozilla.lib.crash.sentry
+    implementation libs.mozilla.lib.dataprotect
+    implementation libs.mozilla.lib.publicsuffixlist
+    implementation libs.mozilla.lib.push.firebase
+    implementation libs.mozilla.lib.state
+
+    implementation libs.mozilla.service.firefox.accounts
+    implementation libs.mozilla.service.location
+    implementation libs.mozilla.service.merino.manifest
+    implementation libs.mozilla.service.sync.logins
+
+    implementation libs.mozilla.support.appservices
+    implementation libs.mozilla.support.base
+    implementation libs.mozilla.support.ktx
+    implementation libs.mozilla.support.utils
+    implementation libs.mozilla.support.webextensions
+
+    implementation libs.mozilla.ui.colors
+    implementation libs.mozilla.ui.icons
+    implementation libs.mozilla.ui.tabcounter
+    implementation libs.mozilla.ui.widgets
+
+    runtimeOnly libs.androidx.work.runtime
+
+    androidTestImplementation libs.androidx.test.core
+    androidTestImplementation libs.androidx.test.espresso.core
+    androidTestImplementation libs.androidx.test.espresso.idling.resources
+    androidTestImplementation libs.androidx.test.monitor
+    androidTestImplementation libs.androidx.test.rules
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.test.uiautomator
+
+    androidTestImplementation libs.hamcrest.core
+    androidTestImplementation libs.hamcrest.library
+    androidTestImplementation libs.junit
+    androidTestImplementation libs.mockwebserver
+    androidTestImplementation libs.okhttp
+    constraints {
+        implementation(libs.okio)  // needed to avoid picking up an older release transitively
+    }
+    androidTestImplementation libs.okio
+
+    testImplementation libs.junit
+    testImplementation libs.snakeyaml
+
+    androidTestUtil libs.androidx.test.orchestrator
+}
+
+if (gradle.hasProperty('localProperties.dependencySubstitutions.geckoviewTopsrcdir')) {
+    if (gradle.hasProperty('localProperties.dependencySubstitutions.geckoviewTopobjdir')) {
+        ext.topobjdir = gradle."localProperties.dependencySubstitutions.geckoviewTopobjdir"
+    }
+    ext.topsrcdir = gradle."localProperties.dependencySubstitutions.geckoviewTopsrcdir"
+    apply from: "${topsrcdir}/substitute-local-geckoview.gradle"
+}
+
+if (gradle.hasProperty('localProperties.autoPublish.android-components.dir')) {
+    ext.acSrcDir = gradle."localProperties.autoPublish.android-components.dir"
+    apply from: "../${acSrcDir}/substitute-local-ac.gradle"
+}
+
+if (gradle.hasProperty('localProperties.autoPublish.application-services.dir')) {
+    ext.appServicesSrcDir = gradle."localProperties.autoPublish.application-services.dir"
+    apply from: "../${appServicesSrcDir}/build-scripts/substitute-local-appservices.gradle"
+}

@@ -45,27 +45,25 @@ jobs:
           path: windows-server/dist/gecko-relay-windows-x64.exe
 
   build-android:
-    name: Build Hardened Android Browser (.apk)
+    name: Build Hardened Firefox Browser (.apk)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup JDK 17
+      - name: Setup JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
 
       - name: Accept Preinstalled Android SDK Licenses
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
           yes | "$SDKMANAGER" --licenses >/dev/null || true
 
-      - name: Setup Gradle 8.10.2
+      - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
 
       - name: Prepare signing keystore
         run: |
@@ -82,20 +80,21 @@ jobs:
           echo "ANDROID_KEY_ALIAS=geckohardened" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=GeckoHardenedSign2026" >> "$GITHUB_ENV"
 
-      - name: Run Kotlin unit tests & assemble APKs
+      - name: Run Kotlin unit tests & assemble Firefox Reference Browser APKs
         run: |
-          gradle -p android-app \
+          chmod +x android-app/gradlew
+          ./android-app/gradlew -p android-app \
             :relay:testDebugUnitTest \
             :app:testDebugUnitTest \
-            :app:assembleRelease \
-            :app:assembleDebug \
+            :app:assembleNightly \
             --no-daemon --stacktrace
 
       - name: Stage APK outputs
         run: |
           mkdir -p android-dist
-          cp android-app/app/build/outputs/apk/release/app-release.apk android-dist/GeckoHardened-android.apk
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk android-dist/GeckoHardened-android-debug.apk
+          ls -lh android-app/app/build/outputs/apk/nightly/
+          cp android-app/app/build/outputs/apk/nightly/*arm64-v8a*.apk android-dist/GeckoHardened-arm64-v8a.apk
+          cp android-app/app/build/outputs/apk/nightly/*universal*.apk android-dist/GeckoHardened-android.apk
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
@@ -117,51 +116,48 @@ jobs:
       - name: Generate SHA256SUMS.txt
         working-directory: release-assets
         run: |
-          sha256sum gecko-relay-windows-x64.exe GeckoHardened-android.apk GeckoHardened-android-debug.apk > SHA256SUMS.txt
+          sha256sum gecko-relay-windows-x64.exe GeckoHardened-arm64-v8a.apk GeckoHardened-android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v1.0.0 / Latest)
+      - name: Publish Release (v2.0.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.0.1"
+            TAG_NAME="v2.0.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## Downloads
+          ## GeckoHardened v2.0.0 — Mozilla Firefox Reference Browser Edition (`MPL-2.0`)
+
+          Full open-source **Mozilla Firefox Reference Browser** (`MPL-2.0`, Android Components `164.0`) integrated with our fail-closed **WSS + inner AES-256-GCM Windows Relay**:
+          - **Full Firefox UI:** Multi-tab tray, Private Browsing tabs, AwesomeBar autocomplete, Reader View, Find in Page, Tracking Protection, and Add-ons Manager (uBlock Origin, etc.).
+          - **Cold-Restart & Reconnect Fixes:** Replaced Google Tink (`security-crypto`) with direct zero-reflection Android Keystore `AES/GCM/NoPadding` storage and eliminated `NetworkCallback` mid-handshake WebSocket resets.
 
           | Platform | File | Description |
           | :--- | :--- | :--- |
+          | **Android (Pixel / 64-bit ARM)** | **`GeckoHardened-arm64-v8a.apk`** | **Recommended (~95 MB)** signed ARM64 Firefox build for Pixel 6+ and modern Android phones |
+          | **Android (Universal)** | **`GeckoHardened-android.apk`** | Universal signed APK (ARM64 + ARMv7 + x86_64) |
           | **Windows (x64)** | **`gecko-relay-windows-x64.exe`** | Standalone Windows Relay Executable & Native Windows Service (`127.0.0.1:8787`) |
-          | **Android (8.0+)** | **`GeckoHardened-android.apk`** | Signed, R8-hardened GeckoView Browser with WSS + AES-256-GCM relay & live status pill |
-          | **Android (Debug)** | `GeckoHardened-android-debug.apk` | Unminified debug build for local inspection |
           | **Checksums** | `SHA256SUMS.txt` | SHA-256 integrity hashes for all binaries |
-
-          ---
-
-          ### Quick Setup
-          1. **Windows:** Run `gecko-relay-windows-x64.exe install` and `gecko-relay-windows-x64.exe start` in Administrator PowerShell (or `gecko-relay-windows-x64.exe run` interactively) and copy the printed 64-hex **Relay PSK**.
-          2. **Pangolin / Cloudflare Zero Trust:** Point your HTTPS hostname to `http://127.0.0.1:8787`.
-          3. **Android:** Install `GeckoHardened-android.apk`, tap **Tunnel**, paste your HTTPS URL, Relay PSK, and token headers, and wait for the **🟢 Connected** pill.
           EOF
 
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" \
               release-assets/gecko-relay-windows-x64.exe \
+              release-assets/GeckoHardened-arm64-v8a.apk \
               release-assets/GeckoHardened-android.apk \
-              release-assets/GeckoHardened-android-debug.apk \
               release-assets/SHA256SUMS.txt \
               --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG_NAME" --notes-file release-notes.md --latest --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG_NAME" \
               release-assets/gecko-relay-windows-x64.exe \
+              release-assets/GeckoHardened-arm64-v8a.apk \
               release-assets/GeckoHardened-android.apk \
-              release-assets/GeckoHardened-android-debug.apk \
               release-assets/SHA256SUMS.txt \
-              --title "GeckoHardened $TAG_NAME — Windows Service & Android Browser" \
+              --title "GeckoHardened $TAG_NAME — Firefox Reference Browser Edition & Windows Service" \
               --notes-file release-notes.md \
               --latest \
               --repo "$GITHUB_REPOSITORY"

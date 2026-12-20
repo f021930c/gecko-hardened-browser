@@ -13,7 +13,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Pangolin / Cloudflare Tunnel URL"
-            android:textColor="#E2E8F0"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -32,7 +31,6 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:text="Relay PSK (64-char hex from Windows gecko-relay.exe)"
-            android:textColor="#E2E8F0"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -50,12 +48,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Edge Auth Token Headers (Pangolin / Cloudflare Zero Trust)"
-            android:textColor="#E2E8F0"
+            android:text="Edge Auth Token Headers (Optional)"
             android:textSize="13sp"
             android:textStyle="bold" />
 
-        <!-- Quick-Add Header Presets -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -69,38 +65,42 @@
 
                 <Button
                     android:id="@+id/btnPresetPangolin"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
-                    android:text="+ Pangolin Token"
-                    android:textSize="11sp" />
+                    android:text="+ Pangolin"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
 
                 <Button
                     android:id="@+id/btnPresetCloudflare"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
-                    android:layout_marginStart="6dp"
-                    android:text="+ CF Service Token"
-                    android:textSize="11sp" />
+                    android:layout_marginStart="4dp"
+                    android:text="+ CF Service"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
 
                 <Button
                     android:id="@+id/btnPresetBearer"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:text="+ Bearer"
-                    android:textSize="11sp" />
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
 
                 <Button
                     android:id="@+id/btnAddCustomHeader"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="?attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
-                    android:layout_marginStart="6dp"
-                    android:text="+ Custom Header"
-                    android:textSize="11sp" />
+                    android:layout_marginStart="4dp"
+                    android:text="+ Custom"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -116,7 +116,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:textColor="#F87171"
+            android:textColor="#EF4444"
             android:textSize="12sp"
             android:visibility="gone" />
 
