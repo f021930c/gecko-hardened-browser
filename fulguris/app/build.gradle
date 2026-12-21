@@ -1,0 +1,551 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
+/*
+ * The contents of this file are subject to the Common Public Attribution License Version 1.0.
+ * (the "License"); you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at:
+ * https://github.com/Slion/Fulguris/blob/main/LICENSE.CPAL-1.0.
+ * The License is based on the Mozilla Public License Version 1.1, but Sections 14 and 15 have been
+ * added to cover use of software over a computer network and provide for limited attribution for
+ * the Original Developer. In addition, Exhibit A has been modified to be consistent with Exhibit B.
+ *
+ * Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY OF
+ * ANY KIND, either express or implied. See the License for the specific language governing rights
+ * and limitations under the License.
+ *
+ * The Original Code is Fulguris.
+ *
+ * The Original Developer is the Initial Developer.
+ * The Initial Developer of the Original Code is Stéphane Lenclud.
+ *
+ * All portions of the code written by Stéphane Lenclud are Copyright © 2020 Stéphane Lenclud.
+ * All Rights Reserved.
+ */
+
+plugins {
+    id 'com.android.application'
+    id 'kotlin-android'
+    id 'dagger.hilt.android.plugin'
+    id 'kotlin-kapt'
+    id 'jacoco'
+    id 'com.github.ben-manes.versions'
+    id 'de.mobilej.unmock'
+    id 'com.google.devtools.ksp'
+    id("com.anthonycr.plugins.mezzanine") version "2.1.0"
+}
+
+// See: https://stackoverflow.com/a/53408667/3969362
+// Conditionally apply Firebase Google Plugins to flavors that needs it
+android.productFlavors.all { flavor ->
+    if (getGradle().getStartParameter().getTaskRequests().toString().toLowerCase().contains(flavor.name)) {
+        // Only download and playstore flavor need Firebase
+        if (flavor.name == "download" || flavor.name == "playstore") {
+            println("Building flavor with Firebase [${flavor.name}] - applying plugin")
+            // Google Services Gradle plugin
+            apply plugin: 'com.google.gms.google-services'
+            // Apply the Crashlytics Gradle plugin
+            apply plugin: 'com.google.firebase.crashlytics'
+        }
+    }
+}
+
+// TODO: Find a way to put it the variant/type folder such as: generated/source/locale/slionsFullDownload/debug/acr/browser/lightning/locale
+def generatedLocaleListDir = layout.buildDirectory.dir('generated/source/locale/fulguris/locale')
+
+android {
+    compileSdk = libs.versions.compileSdk.get().toInteger()
+    // Specify namespace for generated R and BuildConfig classes
+    namespace = 'fulguris'
+
+    defaultConfig {
+        minSdk = libs.versions.minSdk.get().toInteger()
+        targetSdk = libs.versions.compileSdk.get().toInteger()
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    sourceSets {
+        main {
+            java {
+                srcDirs += generatedLocaleListDir
+            }
+        }
+    }
+
+    signingConfigs {
+        ciRelease {
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storeType ksPath.endsWith(".p12") ? "pkcs12" : "jks"
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable = true
+            // See: https://github.com/Slion/Fulguris/issues/116
+            // If we disable minify then we need multi DEX.
+            multiDexEnabled = true
+            minifyEnabled = false
+            shrinkResources = false
+            proguardFiles getDefaultProguardFile(
+                    'proguard-android-optimize.txt'),
+                    'proguard-project.txt'
+            applicationIdSuffix = ".debug"
+            enableUnitTestCoverage = true
+            enableAndroidTestCoverage = true
+        }
+
+        release {
+            debuggable = false
+            multiDexEnabled = true // Required for core library desugaring
+            // If you disable minify you need to make sure multi DEX library is loaded in release or you will get crashed on Android 5 devices and below
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile(
+                    'proguard-android-optimize.txt'),
+                    'proguard-project.txt'
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                signingConfig signingConfigs.ciRelease
+            } else {
+                signingConfig signingConfigs.debug
+            }
+
+            ndk {
+                //abiFilters "arm64-v8a", "armeabi-v7a", "armeabi", "mips"
+            }
+            enableUnitTestCoverage = false
+            enableAndroidTestCoverage = false
+        }
+    }
+
+    testOptions {
+        unitTests.all {
+            jacoco {
+                // This option needs to be included for robolectric tests
+                includeNoLocationClasses = true
+                excludes = ['jdk.internal.*']
+            }
+        }
+    }
+
+    flavorDimensions "BRAND", "VERSION", "PUBLISHER"
+
+    productFlavors {
+
+        // The IDE default build variant is slionsFullDownloadDebug: isDefault is set
+        // once per flavor dimension (slions / full / download). The automation scripts
+        // are unaffected - they build the agent flavor explicitly, see
+        // scripts/tools/adb.py (AGENT_VARIANTS) and docs/features/agent-variant.md.
+        slions {
+            dimension "BRAND"
+            isDefault = true
+            applicationId "com.geckohardened.chromium"
+            def now = java.time.LocalDateTime.now()
+            versionCode((now.year - 2018) * 10_000_000 + now.dayOfYear * 10_000 + now.hour * 100 + now.minute)
+            versionName "2.6.0"
+        }
+
+        /*
+        lightning {
+            dimension "BRAND"
+            applicationId "fulguris"
+            versionCode 101
+            versionName "5.1.0"
+        }
+        */
+
+        // Base version does not add application ID suffix
+        base {
+            dimension "VERSION"
+            buildConfigField "boolean", "FULL_VERSION", "Boolean.parseBoolean(\"true\")"
+        }
+
+        full {
+            dimension "VERSION"
+            isDefault = true
+            buildConfigField "boolean", "FULL_VERSION", "Boolean.parseBoolean(\"true\")"
+        }
+
+        /*
+        lite {
+            dimension "VERSION"
+            buildConfigField "boolean", "FULL_VERSION", "Boolean.parseBoolean(\"false\")"
+            applicationIdSuffix ".lite"
+        }
+        */
+
+        // Undefined publisher do not add application ID suffix
+        undef {
+            dimension "PUBLISHER"
+            buildConfigField "fulguris.Sponsorship", "SPONSORSHIP", "fulguris.Sponsorship.BRONZE"
+        }
+
+        playstore {
+            dimension "PUBLISHER"
+            applicationIdSuffix ".playstore"
+            buildConfigField "fulguris.Sponsorship", "SPONSORSHIP", "fulguris.Sponsorship.TIN"
+        }
+
+        download {
+            dimension "PUBLISHER"
+            isDefault = true
+            applicationIdSuffix ".download"
+            buildConfigField "fulguris.Sponsorship", "SPONSORSHIP", "fulguris.Sponsorship.BRONZE"
+        }
+
+        fdroid {
+            dimension "PUBLISHER"
+            buildConfigField "fulguris.Sponsorship", "SPONSORSHIP", "fulguris.Sponsorship.BRONZE"
+        }
+
+        // Agent publisher: dedicated to AI-agent automated testing. Carries a
+        // distinct launcher icon (a robot, see app/src/agent/res) and a distinct
+        // application id so an agent-driven install lives ALONGSIDE a developer's
+        // own debug/release builds instead of clobbering them. Pairs with the
+        // standard build types: slionsFullAgentDebug / slionsFullAgentRelease.
+        // Not published anywhere and (unlike download/playstore) does not apply
+        // the Firebase plugins. See docs/features/agent-variant.md.
+        agent {
+            dimension "PUBLISHER"
+            applicationIdSuffix ".agent"
+            buildConfigField "fulguris.Sponsorship", "SPONSORSHIP", "fulguris.Sponsorship.BRONZE"
+        }
+
+    }
+
+    // Filter out invalid variants
+    variantFilter { variant ->
+        def names = variant.flavors*.name
+        // slions variant do not support base version and undef publisher
+        if (names.contains("slions") && (names.contains("undef") || names.contains("base"))) {
+            // Gradle ignores any variants that satisfy the conditions above.
+            setIgnore(true)
+        }
+    }
+
+    packagingOptions {
+        // Enable 16KB page size alignment for Android 15+ compatibility
+        // This ensures native libraries are properly aligned for 16KB memory pages
+        // See: https://developer.android.com/guide/practices/page-sizes
+        jniLibs {
+            useLegacyPackaging = false
+        }
+        resources {
+            excludes += ['.readme']
+        }
+    }
+
+    // Taken from: https://stackoverflow.com/a/59583066/3969362
+    // Needed to customize our APK file name per flavor
+    applicationVariants.configureEach { variant ->
+        variant.outputs.configureEach { output ->
+            //def appId = variant.applicationId// com.exampleFree.app OR com.examplePaid.app
+            def versionName = variant.versionName
+            //def versionCode = variant.versionCode // e.g 1.0
+            //def flavorName = variant.flavorName // e. g. Free
+            //def buildType = variant.buildType.name // e. g. debug
+            //def variantName = variant.name // e. g. FreeDebug
+
+            // Just replace our archive base name, which by default is "app" with our own format according to flavor
+            if (variant.flavorName.contains("slions")) {
+                //println("Use Fulguris archive name")
+                outputFileName = outputFileName.replaceFirst("^${base.archivesName.get()}", "Fulguris-v$versionName")
+            }
+            //customize your app name by using variables
+            //outputFileName = "${variantName}.apk"
+        }
+
+        // Allow application id access from resources, most useful for explicit intent
+        variant.resValue "string", "application_id", "\"${applicationId}\""
+    }
+
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+
+    buildFeatures {
+        // That should give us both view and data binding
+        dataBinding = true
+        // We notably use build config to define our sponsorships
+        buildConfig = true
+    }
+    lint {
+        abortOnError = true
+    }
+}
+
+jacoco {
+    toolVersion = '0.8.7' // See http://www.eclemma.org/jacoco/
+}
+
+// Name the AAB like the APKs above (Fulguris-v<version>-<dashed-variant>.aab).
+// AGP names the AAB from base.archivesName (default "app") plus the dashed
+// variant name, but the sign task's finalBundleFile output CAN be re-set at
+// configuration time. That matters because Android Studio's "Generate Signed
+// Bundle / APK" wizard copies the AAB from the task's REGISTERED output path —
+// a post-build rename (doLast) can't rename the file the wizard copies.
+android.applicationVariants.configureEach { variant ->
+    if (!variant.flavorName.contains("slions")) return
+    def variantName = variant.name.capitalize()
+    // The sign task is what actually writes the final AAB (FinalizeBundleTask).
+    // Its default output name is "app-<dashed-variant>.aab"; just swap the prefix.
+    tasks.matching { it.name == "sign${variantName}Bundle" }.configureEach { signTask ->
+        def aabFileName = signTask.finalBundleFileName.replaceFirst(/^app-/, "Fulguris-v${variant.versionName}-")
+        signTask.finalBundleFile.set(layout.buildDirectory.file("outputs/bundle/${variant.name}/${aabFileName}"))
+    }
+    // Safety net: if an old-format app-*.aab is left behind (e.g. by a build
+    // before this change), move it so the output dir only holds the Fulguris name.
+    tasks.matching { it.name == "bundle${variantName}" }.configureEach { bundleTask ->
+        bundleTask.doLast {
+            def outDir = layout.buildDirectory.dir("outputs/bundle/${variant.name}").get().asFile
+            outDir.listFiles()?.findAll { it.name.startsWith("app-") && it.name.endsWith(".aab") }?.each { aab ->
+                if (!aab.renameTo(new File(outDir, aab.name.replaceFirst(/^app-/, "Fulguris-v${variant.versionName}-")))) {
+                    throw new GradleException("Failed to rename AAB ${aab.name}")
+                }
+                println "Renamed AAB: ${aab.name}"
+            }
+        }
+    }
+}
+
+// unMock is required for tests that use android.net.Uri
+unMock {
+    keepStartingWith "libcore."
+    keep "android.net.Uri"
+    keepAndRename "java.nio.charset.Charsets" to "xjava.nio.charset.Charsets"
+}
+
+dependencies {
+    implementation project(':relay')
+    // Multi DEX is needed for core library desugaring and when minify is disabled
+    // See [BrowserApp.attachBaseContext]
+    // See: https://github.com/Slion/Fulguris/issues/116
+    implementation libs.androidx.multidex
+
+    // Core library desugaring for Sora Editor TextMate support
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+
+    // test dependencies
+    implementation 'junit:junit:4.13.2'
+    testImplementation 'org.assertj:assertj-core:3.15.0'
+    testImplementation 'org.mockito:mockito-core:3.8.0'
+    testImplementation 'com.nhaarman:mockito-kotlin:1.6.0', {
+        exclude group: 'org.jetbrains.kotlin'
+    }
+    testImplementation 'org.robolectric:robolectric:4.4'
+
+    // Jetpack AndroidX libraries
+    implementation libs.androidx.palette.ktx
+    implementation libs.androidx.annotation
+    implementation libs.androidx.vectordrawable.animated
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.recyclerview.v140
+    implementation libs.androidx.swiperefreshlayout
+    // Needs to upgrade target SDK
+    implementation libs.androidx.core.ktx.v1160
+    implementation libs.androidx.core.splashscreen
+    implementation libs.androidx.constraintlayout
+    implementation libs.androidx.fragment
+    implementation libs.androidx.drawerlayout
+    implementation libs.androidx.preference.ktx
+    // Webkit: https://developer.android.com/jetpack/androidx/releases/webkit
+    implementation 'androidx.webkit:webkit:1.18.0'
+
+    //def lifecycle_version = "2.4.0"
+    //implementation "androidx.lifecycle:lifecycle-viewmodel:$lifecycle_version"
+    //implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:$lifecycle_version"
+    // We had to use alpha release to be able to use edge-to-edge bottom sheet
+    // In code we use reflection to access some bottom sheet private class, methods and fields
+    // Whenever you update that library you will need to review those hacks, see adjustBottomSheet.
+    // Also search the code for BottomSheetDialog::class
+    implementation "com.google.android.material:material:1.13.0"
+    //implementation group: 'com.google.android.material', name: 'material', version: '1.6.0-alpha01'
+
+    //
+    //implementation "net.slions.android:preference:0.1.0"
+    implementation project(path: ":Preference")
+    //implementation project(path: ":Preference", configuration: "release")
+
+    // AppIntro library
+    implementation project(path: ":AppIntro")
+
+    // Play Store billing
+    playstoreImplementation 'com.android.billingclient:billing:8.3.0'
+
+    // html parsing for reading mode
+    implementation 'org.jsoup:jsoup:1.13.1'
+
+    // reading mode
+    implementation 'net.dankito.readability4j:readability4j:1.0.8'
+
+    // Sora Editor for viewing userscript source code
+    implementation platform('io.github.Rosemoe.sora-editor:bom:0.23.4')
+    implementation 'io.github.Rosemoe.sora-editor:editor'
+    implementation 'io.github.Rosemoe.sora-editor:language-textmate'
+
+    // Built-in files support
+    implementation(libs.mezzanine.core)
+    ksp(libs.mezzanine.processor)
+
+    // Just using the local JAR won't work as is since the compiler has other unresolved dependencies
+    // We notably get java.lang.ClassNotFoundException: org.apache.commons.lang3.StringEscapeUtils when compiling
+    // See: https://stackoverflow.com/questions/28504174/noclassdeffounderror-org-apache-commons-lang3-stringutils
+    // Those dependencies are defined in the POM XML of the mezzanine-compiler package
+    //implementation files("libs/mezzanine-${mezzanineVersion}.jar")
+    //kapt files("libs/mezzanine-compiler-${mezzanineVersion}.jar")
+
+    // dependency injection
+    implementation "com.google.dagger:dagger:$daggerVersion"
+    kapt "com.google.dagger:dagger-compiler:$daggerVersion"
+    implementation "com.google.dagger:hilt-android:$daggerVersion"
+    kapt "com.google.dagger:hilt-compiler:$daggerVersion"
+
+    compileOnly 'javax.annotation:jsr250-api:1.0'
+
+
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+
+    // rx
+    implementation 'io.reactivex.rxjava2:rxandroid:2.1.1'
+    implementation 'io.reactivex.rxjava2:rxjava:2.2.21'
+    implementation 'io.reactivex.rxjava2:rxkotlin:2.4.0'
+
+    // memory leak analysis
+    debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.14'
+
+    // Kotlin
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlinVersion"
+    //implementation "org.jetbrains.kotlin:kotlin-reflect:$kotlinVersion"
+
+    // Firebase
+    // Recommended: Add the Firebase SDK for Google Analytics.
+    playstoreImplementation 'com.google.firebase:firebase-analytics:21.6.1'
+    downloadImplementation 'com.google.firebase:firebase-analytics:21.6.1'
+    // Add the Firebase SDK for Crashlytics.
+    playstoreImplementation 'com.google.firebase:firebase-crashlytics:18.6.3'
+    downloadImplementation 'com.google.firebase:firebase-crashlytics:18.6.3'
+
+
+    // Volley HTTP request
+    implementation libs.volley
+
+    // Since java.time need API 26 we use that backport instead
+    // See: https://github.com/JakeWharton/ThreeTenABP
+    implementation libs.threetenabp
+
+    // Logs
+    implementation libs.timber
+}
+
+
+// -------------------------------------------------------------------------------------------------
+// L10N: Generate list of locales
+// Fulguris provides its own (Android independent) locale switcher. That switcher requires a list
+// of locale codes. We generate that list here to avoid having to manually maintain a list of locales.
+// This code was taken from Mozilla Focus project:
+// https://github.com/mozilla-mobile/focus-android
+// -------------------------------------------------------------------------------------------------
+
+def getEnabledLocales() {
+    def resDir = file('src/main/res')
+
+    def potentialLanguageDirs = resDir.listFiles(new FilenameFilter() {
+        @Override
+        boolean accept(File dir, String name) {
+            return name.startsWith("values-")
+        }
+    })
+
+    def langs = potentialLanguageDirs.findAll {
+        // Only select locales where strings.xml exists
+        // Some locales might only contain e.g. sumo URLS in urls.xml, and should be skipped (see es vs es-ES/es-MX/etc)
+        return  file(new File(it, "strings.xml")).exists()
+    } .collect {
+        // And reduce down to actual values-* names
+        return it.name
+    } .collect {
+        return it.substring("values-".length())
+    } .collect {
+        if (it.length() > 3 && it.contains("-r")) {
+            // Android resource dirs add an "r" prefix to the region - we need to strip that for java usage
+            // Add 1 to have the index of the r, without the dash
+            def regionPrefixPosition = it.indexOf("-r") + 1
+
+            return it.substring(0, regionPrefixPosition) + it.substring(regionPrefixPosition + 1)
+        } else {
+            return it
+        }
+    }.collect {
+        return '"' + it + '"'
+    }
+
+    // en-US is the default language (in "values") and therefore needs to be added separately
+    langs << "\"en-US\""
+
+    return langs.sort { it }
+}
+
+def generatedLocaleListFilename = 'LocaleList.java'
+
+task generateLocaleList {
+    doLast {
+        def dir = file(generatedLocaleListDir)
+        dir.mkdirs()
+        def localeList = file(new File(dir, generatedLocaleListFilename))
+
+        project.logger.lifecycle(localeList.path)
+
+        localeList.delete()
+        localeList.createNewFile()
+        localeList << "package fulguris.locale;" << "\n" << "\n"
+        localeList << "import java.util.Arrays;" << "\n"
+        localeList << "import java.util.Collections;" << "\n"
+        localeList << "import java.util.List;" << "\n"
+        localeList << "\n"
+        localeList << "public class LocaleList {" << "\n"
+        // findbugs doesn't like "public static final String[]", see http://findbugs.sourceforge.net/bugDescriptions.html#MS_MUTABLE_ARRAY
+        localeList << "    public static final List<String> BUNDLED_LOCALES = Collections.unmodifiableList(Arrays.asList(new String[] { "
+        localeList << getEnabledLocales().join(", ") + " }));" << "\n"
+        localeList << "}" << "\n"
+    }
+}
+
+tasks.configureEach { task ->
+    if (name.contains("compile")) {
+        task.dependsOn generateLocaleList
+    }
+}
+
+clean.doLast {
+    file(generatedLocaleListDir).deleteDir()
+}
+
+mezzanine {
+    files = files(
+            "src/main/js/TextReflow.js",
+            "src/main/html/list.html",
+            "src/main/html/bookmarks.html",
+            "src/main/html/homepage.html",
+            "src/main/html/private.html",
+            "src/main/js/InvertPage.js",
+            "src/main/js/SetMetaViewport.js",
+            "src/main/js/ThemeColor.js",
+            "src/main/js/NestedScrollDetect.js",
+            "src/main/js/BlobDownload.js",
+            "src/main/js/BlobHook.js"
+    )
+}
+
+
+kotlin {
+    jvmToolchain(17)
+}

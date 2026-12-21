@@ -83,20 +83,20 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.5.0
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.6.0
 
   build-android:
-    name: Build Hardened Firefox Browser (.apk)
+    name: Build Hardened Fulguris Chromium Browser (.apk)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup JDK 25
+      - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '17'
 
       - name: Accept Preinstalled Android SDK Licenses
         run: |
@@ -125,22 +125,34 @@ jobs:
           echo "ANDROID_KEY_ALIAS=geckohardened" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
 
-      - name: Run Kotlin unit tests & assemble Firefox & Chromium APKs
+      - name: Setup JDK 25 for :relay unit tests
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Test :relay crypto & wire vectors
         run: |
           chmod +x android-app/gradlew
-          ./android-app/gradlew -p android-app \
-            :relay:testDebugUnitTest \
-            :app:testDebugUnitTest \
-            :app:assembleNightly \
-            :chromium-app:assembleRelease \
-            --no-daemon --stacktrace
+          ./android-app/gradlew -p android-app :relay:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Stage APK outputs
+      - name: Switch back to JDK 17 for Fulguris Chromium
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Assemble Fulguris Chromium APK
+        run: |
+          chmod +x fulguris/gradlew
+          ./fulguris/gradlew -p fulguris assembleSlionsFullFdroidRelease --no-daemon --stacktrace
+
+      - name: Stage APK output
         run: |
           mkdir -p android-dist
-          cp android-app/app/build/outputs/apk/nightly/*arm64-v8a*.apk android-dist/GeckoHardened-arm64-v8a.apk
-          cp android-app/app/build/outputs/apk/nightly/*universal*.apk android-dist/GeckoHardened-android.apk
-          cp android-app/chromium-app/build/outputs/apk/release/*.apk android-dist/GeckoHardened-Chromium.apk
+          APK_PATH=$(find fulguris/app/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Found APK: $APK_PATH"
+          cp "$APK_PATH" android-dist/GeckoHardened-Chromium.apk
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
@@ -172,37 +184,29 @@ jobs:
             gecko-relay-windows-x64.exe \
             gecko-relay-linux-amd64 \
             gecko-relay-linux-arm64 \
-            GeckoHardened-arm64-v8a.apk \
-            GeckoHardened-android.apk \
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.5.0 / Latest)
+      - name: Publish Release (v2.6.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.5.0"
+            TAG_NAME="v2.6.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.5.0 — Full-Featured Chromium Browser (Primary)
+          ## GeckoHardened v2.6.0 — Fulguris Chromium Browser (Polished UI + Widevine DRM + Fail-Closed Relay)
 
-          ### What's New in v2.5.0
-          - **Chromium (`GeckoHardened-Chromium.apk`) is now the primary Android browser** (Firefox Reference Browser is kept on hold/unmodified as fallback). Installs right over `v2.4.0` in place.
-          - **Full Chrome Android Features Added to `GeckoHardened-Chromium.apk`:**
-            - **Pinch-to-Zoom & Text Autosizing:** Smooth pinch-to-zoom (`builtInZoomControls`, `displayZoomControls = false`, `useWideViewPort`, `TEXT_AUTOSIZING`).
-            - **Multi-Tab Support:** Live tab counter badge, **Tabs Switcher** (+ New Tab, Switch, Close), and `target="_blank"` new-tab handling.
-            - **Pull-to-Refresh & Progress Bar:** Swipe-down refresh (disabled when scrolled down or in fullscreen video) + top load progress bar.
-            - **Chrome `⋮` Menu:** Forward, Reload, New Tab, Desktop Site (`ON/OFF`), Bookmarks, History, Find in Page, Copy Link, Clear Browsing Data, Tunnel Settings, Audit & Debug.
-            - **Long-Press Menu, File Upload & Proxied Downloads:** Long-press links/images to Open in New Tab / Copy / Download via Tunnel; `<input type="file">` upload support; downloads routed strictly over `socks5://127.0.0.1:<port>` (never bypassing the encrypted tunnel).
+          ### What's New in v2.6.0
+          - **Polished Full Browser (`fulguris/`):** Upgraded Chromium edition to **Fulguris** (`fdroid` flavor with zero Firebase/analytics) wired fail-closed to our `:relay` SOCKS5 + AEAD tunnel.
+          - **Full Chrome-Class Features:** Smooth pinch-to-zoom, tab bar & drawer, tab sessions, bookmarks, history, reader mode, built-in ad-blocker, download manager, dark mode, gestures, Widevine L1 DRM (`RESOURCE_PROTECTED_MEDIA_ID`), WebRTC/SSRF/Timezone guards, and top **Tunnel / Audit** bar.
+          - **Chromium-Only Releases:** Removed Firefox Android APKs from GitHub Releases (kept on hold in `android-app/app/`). Signed with the permanent release key (`com.geckohardened.chromium`) — installs right over `v2.5.0` in place!
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
-          | **Android Chromium (Primary)** | **`GeckoHardened-Chromium.apk`** | **Recommended** full-featured fail-closed Chromium browser (`com.geckohardened.chromium`, all OTT DRM verified) |
-          | **Android Firefox (Fallback)** | **`GeckoHardened-arm64-v8a.apk`** | On-hold Firefox Reference Browser fallback (`com.geckohardened.browser`) |
-          | **Android (Universal)** | **`GeckoHardened-android.apk`** | Universal signed APK (ARM64 + ARMv7 + x86_64) |
+          | **Android Chromium** | **`GeckoHardened-Chromium.apk`** | **Recommended** full-featured Fulguris Chromium browser (`com.geckohardened.chromium`) |
           | **Windows (x64)** | **`gecko-relay-windows-x64.exe`** | Double-click auto-installing 24/7 Windows Service |
           | **Linux (x64)** | **`gecko-relay-linux-amd64`** | Standalone Linux x86_64 binary (`sudo ./gecko-relay-linux-amd64 install` for `systemd`) |
           | **Linux (ARM64)** | **`gecko-relay-linux-arm64`** | Standalone Linux ARM64 binary (Raspberry Pi / Oracle ARM / ARM VPS) |
@@ -214,8 +218,6 @@ jobs:
               release-assets/gecko-relay-windows-x64.exe \
               release-assets/gecko-relay-linux-amd64 \
               release-assets/gecko-relay-linux-arm64 \
-              release-assets/GeckoHardened-arm64-v8a.apk \
-              release-assets/GeckoHardened-android.apk \
               release-assets/GeckoHardened-Chromium.apk \
               release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
@@ -226,12 +228,10 @@ jobs:
               release-assets/gecko-relay-windows-x64.exe \
               release-assets/gecko-relay-linux-amd64 \
               release-assets/gecko-relay-linux-arm64 \
-              release-assets/GeckoHardened-arm64-v8a.apk \
-              release-assets/GeckoHardened-android.apk \
               release-assets/GeckoHardened-Chromium.apk \
               release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
-              --title "GeckoHardened $TAG_NAME — Firefox Android + Windows, Linux & Docker Relay" \
+              --title "GeckoHardened $TAG_NAME — Fulguris Chromium Android + Windows, Linux & Docker Relay" \
               --notes-file release-notes.md \
               --latest \
               --repo "$GITHUB_REPOSITORY"

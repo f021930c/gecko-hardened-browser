@@ -2,14 +2,14 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.5.0` Full-Featured Chromium Browser (Primary) + Firefox On Hold
+## 1. Current Milestone: `v2.6.0` Fulguris Chromium Browser (Primary) + Firefox Removed from Releases
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
 | **Wire Protocol Spec** | `docs/ai/PROTOCOL_SPEC.md` | Done | Shared deterministic hex vectors verified in Go & Kotlin JUnit tests |
 | **Multi-OS Relay Server & Service** | `windows-server/` | Done | Windows Service `.exe`, Linux `systemd` (`amd64`/`arm64`), Multi-Arch Docker (`ghcr.io/f021930c/gecko-relay`), 30d/180d tiered logs, 30s `/healthz` self-watchdog |
 | **Android Tunnel & Loopback SOCKS5** | `android-app/relay/` | Done | `WssAeadTunnelClient` (35s pong window, 300ms fast retry, exit timezone sync), `AeadFrameCodec`, `LoopbackSocks5Server` |
-| **Hardened Chromium Browser (PRIMARY)** | `android-app/chromium-app/` | Done | Chrome-featured (`com.geckohardened.chromium`): pinch-to-zoom, multi-tab, pull-to-refresh, find-in-page, bookmarks, history, file upload, proxied downloads, Widevine L1 DRM (JioHotstar verified) |
+| **Hardened Fulguris Chromium (PRIMARY)** | `fulguris/` | Done | Full open-source browser (`Slion/Fulguris` `fdroid` flavor, zero Firebase) wired fail-closed to `:relay` (`ProxyController` `socks5://`), Widevine DRM, SSRF/WebRTC/Timezone guards, `com.geckohardened.chromium` |
 | **Hardened Firefox Reference Browser (ON HOLD)** | `android-app/app/` | On Hold | Frozen at `v2.3.5` as fallback; kept in repo unmodified |
 
 ## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.5.0`)
@@ -30,4 +30,4 @@
 
 ## 3. GitHub Repository & Automated Releases
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.5.0` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.6.0` / `latest`).
