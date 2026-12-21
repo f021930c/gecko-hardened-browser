@@ -28,12 +28,16 @@ import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 
+/**
+ * Single-channel ordered encrypted WebSocket stream — eliminates any race between
+ * the connect-reply frame (seq=0) and immediate server data frames (seq>=1).
+ */
 class TunnelStream internal constructor(
     private val webSocket: WebSocket,
     private val sendCipher: FrameCipher,
-    internal val incomingChunks: Channel<ByteArray>,
+    private val recvCipher: FrameCipher,
+    private val rawFrames: Channel<ByteArray>,
 ) : Closeable {
     private val closed = AtomicBoolean(false)
 
@@ -48,6 +52,38 @@ class TunnelStream internal constructor(
         }
     }
 
+    /**
+     * Reads and decrypts the next TCP data chunk from the single ordered WebSocket channel,
+     * or returns null on clean remote EOF.
+     */
+    suspend fun receiveDataChunk(): ByteArray? {
+        while (true) {
+            val rawResult = rawFrames.receiveCatching()
+            if (rawResult.isClosed) {
+                val cause = rawResult.exceptionOrNull()
+                if (cause != null) throw cause
+                return null
+            }
+            val raw = rawResult.getOrNull() ?: return null
+            val plain = try {
+                recvCipher.open(raw)
+            } catch (e: Exception) {
+                runCatching { webSocket.close(1008, "AEAD error") }
+                throw e
+            }
+            if (plain.isEmpty()) continue
+            when (plain[0].toInt() and 0xFF) {
+                0x00 -> {
+                    if (plain.size > 1) {
+                        return plain.copyOfRange(1, plain.size)
+                    }
+                }
+                0x01 -> return null // Clean remote TCP EOF
+                else -> throw IOException("Unknown inner frame type ${plain[0]}")
+            }
+        }
+    }
+
     fun sendEof() {
         if (closed.get()) return
         runCatching {
@@ -58,7 +94,7 @@ class TunnelStream internal constructor(
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {
-            incomingChunks.close()
+            rawFrames.close()
             runCatching { webSocket.close(1000, "stream closed") }
         }
     }
@@ -70,8 +106,8 @@ class WssAeadTunnelClient {
 
     private val okHttp = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS) // WebSockets are long-lived
-        .followRedirects(false) // Crucial: surface HTTP 302 from Cloudflare Access / Pangolin SSO!
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .followRedirects(false)
         .followSslRedirects(false)
         .pingInterval(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
@@ -122,10 +158,6 @@ class WssAeadTunnelClient {
         reconnectNow()
     }
 
-    /**
-     * Triggered by Android NetworkCallback.onAvailable — never aborts an active handshake
-     * or healthy Connected socket (preventing mid-handshake salt EOF storms).
-     */
     @Synchronized
     fun reconnectIfDisconnected() {
         val cfg = activeConfig ?: return
@@ -188,7 +220,7 @@ class WssAeadTunnelClient {
     private suspend fun runStatusSession(cfg: TunnelEndpointConfig) {
         val psk = cfg.pskBytes()
         val request = buildAuthenticatedRequest(cfg, psk, "/ws/status")
-        val rawFrames = Channel<ByteArray>(capacity = 16)
+        val rawFrames = Channel<ByteArray>(capacity = 32)
         val openSignal = Channel<Unit>(capacity = 1)
 
         val ws = okHttp.newWebSocket(
@@ -257,7 +289,7 @@ class WssAeadTunnelClient {
                     remoteActiveStreams = pongJson.optLong("active_streams", 0L),
                 )
 
-                delay(15_000L) // Stays well inside Cloudflare Tunnel 100s & Pangolin 90s idle limits
+                delay(15_000L)
             }
         } finally {
             runCatching { ws.close(1000, "closing status loop") }
@@ -266,6 +298,7 @@ class WssAeadTunnelClient {
 
     /**
      * Opens an authenticated, end-to-end AES-256-GCM encrypted TCP stream over /ws/tunnel.
+     * Uses a single strictly ordered frame channel so fast server responses never race the handshake.
      */
     suspend fun openStream(targetHost: String, targetPort: Int): TunnelStream {
         val cfg = activeConfig ?: throw IOException("Tunnel URL not configured")
@@ -281,12 +314,8 @@ class WssAeadTunnelClient {
         val psk = cfg.pskBytes()
         val request = buildAuthenticatedRequest(cfg, psk, "/ws/tunnel")
 
-        val handshakeFrames = Channel<ByteArray>(capacity = 4)
-        val dataChunks = Channel<ByteArray>(capacity = 64)
+        val rawFrames = Channel<ByteArray>(capacity = Channel.UNLIMITED)
         val openSignal = Channel<Unit>(capacity = 1)
-
-        val recvCipherRef = AtomicReference<FrameCipher?>(null)
-        val handshakeComplete = AtomicBoolean(false)
 
         val ws = okHttp.newWebSocket(
             request,
@@ -296,52 +325,18 @@ class WssAeadTunnelClient {
                 }
 
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                    val raw = bytes.toByteArray()
-                    if (!handshakeComplete.get()) {
-                        handshakeFrames.trySend(raw)
-                        return
-                    }
-                    try {
-                        val cipher = recvCipherRef.get() ?: throw IOException("Missing receive cipher")
-                        val plain = cipher.open(raw)
-                        if (plain.isEmpty()) return
-                        when (plain[0].toInt() and 0xFF) {
-                            0x00 -> {
-                                if (plain.size > 1) {
-                                    val chunk = plain.copyOfRange(1, plain.size)
-                                    val res = dataChunks.trySend(chunk)
-                                    if (!res.isSuccess) {
-                                        // Backpressure fallback
-                                        kotlinx.coroutines.runBlocking {
-                                            runCatching { dataChunks.send(chunk) }
-                                        }
-                                    }
-                                }
-                            }
-                            0x01 -> {
-                                dataChunks.close() // Clean remote EOF
-                            }
-                            else -> {
-                                dataChunks.close(IOException("Unknown inner frame type ${plain[0]}"))
-                            }
-                        }
-                    } catch (e: Exception) {
-                        webSocket.close(1008, "AEAD error")
-                        dataChunks.close(e)
-                    }
+                    rawFrames.trySend(bytes.toByteArray())
                 }
 
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                     webSocket.close(code, reason)
-                    handshakeFrames.close()
-                    dataChunks.close()
+                    rawFrames.close()
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     val err = classifyFailure(t, response)
                     openSignal.close(err)
-                    handshakeFrames.close(err)
-                    dataChunks.close(err)
+                    rawFrames.close(err)
                 }
             },
         )
@@ -349,20 +344,19 @@ class WssAeadTunnelClient {
         try {
             withTimeout(15_000L) { openSignal.receive() }
 
-            // 1. 32-byte salt exchange
+            // 1. 32-byte salt exchange (Frame 0)
             val clientSalt = ByteArray(AeadProtocol.SALT_SIZE).also { rng.nextBytes(it) }
             if (!ws.send(clientSalt.toByteString())) {
                 throw IOException("Failed sending client salt")
             }
-            val serverSalt = withTimeout(10_000L) { handshakeFrames.receive() }
+            val serverSalt = withTimeout(10_000L) { rawFrames.receive() }
             if (serverSalt.size != AeadProtocol.SALT_SIZE) {
-                throw SecurityException("Invalid server salt length")
+                throw SecurityException("Invalid server salt length (${serverSalt.size})")
             }
 
             val keys = AeadProtocol.deriveSessionKeys(psk, clientSalt, serverSalt)
             val sendCipher = FrameCipher(keys.clientToServerKey)
-            val rCipher = FrameCipher(keys.serverToClientKey)
-            recvCipherRef.set(rCipher)
+            val recvCipher = FrameCipher(keys.serverToClientKey)
 
             // 2. Send encrypted Connect Request (seq = 0)
             val reqPlain = ByteArray(2 + hostBytes.size + 2)
@@ -376,8 +370,8 @@ class WssAeadTunnelClient {
             }
 
             // 3. Read encrypted Server Connect Reply (seq = 0)
-            val encReply = withTimeout(20_000L) { handshakeFrames.receive() }
-            val repPlain = rCipher.open(encReply)
+            val encReply = withTimeout(20_000L) { rawFrames.receive() }
+            val repPlain = recvCipher.open(encReply)
             if (repPlain.size < 3) {
                 throw IOException("Malformed connect reply")
             }
@@ -392,9 +386,9 @@ class WssAeadTunnelClient {
                 throw RemoteDialRejectedException(status, errMsg)
             }
 
-            handshakeComplete.set(true)
-            return TunnelStream(ws, sendCipher, dataChunks)
+            return TunnelStream(ws, sendCipher, recvCipher, rawFrames)
         } catch (e: Exception) {
+            rawFrames.close()
             runCatching { ws.close(1000, "handshake failed") }
             throw e
         }

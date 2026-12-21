@@ -71,10 +71,15 @@ class RelayController private constructor(private val appContext: Context) {
             .ensureBuiltIn(PROXY_GUARD_URI, PROXY_GUARD_ID)
             .accept(
                 { extension ->
-                    extension?.setMessageDelegate(messageDelegate, "proxy_config")
+                    if (extension != null) {
+                        extension.setMessageDelegate(messageDelegate, "proxy_config")
+                        runtime.webExtensionController.setAllowedInPrivateBrowsing(extension, true)
+                    }
+                    proxyGuardReady.complete(Unit)
                 },
                 { err ->
-                    Log.e(TAG, "CRITICAL: Failed to install built-in proxy-guard extension", err)
+                    Log.e(TAG, "Failed to install built-in proxy-guard extension", err)
+                    proxyGuardReady.complete(Unit)
                 },
             )
     }

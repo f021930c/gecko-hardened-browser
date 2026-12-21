@@ -1,6 +1,7 @@
 package com.geckohardened.relay
 
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 sealed class TunnelState {
     data object Unconfigured : TunnelState()
@@ -34,6 +35,7 @@ data class RelaySnapshot(
     val blockedLocalTargetCount: Long,
     val failClosedRejectCount: Long,
     val activeLocalStreams: Long,
+    val lastStreamEvent: String,
 )
 
 class RelayTelemetry {
@@ -43,6 +45,7 @@ class RelayTelemetry {
     val blockedLocalTargetCount = AtomicLong(0)
     val failClosedRejectCount = AtomicLong(0)
     val activeLocalStreams = AtomicLong(0)
+    val lastStreamEvent = AtomicReference("No stream attempts yet")
 
     fun snapshot(boundPort: Int): RelaySnapshot = RelaySnapshot(
         boundLoopbackPort = boundPort,
@@ -52,5 +55,6 @@ class RelayTelemetry {
         blockedLocalTargetCount = blockedLocalTargetCount.get(),
         failClosedRejectCount = failClosedRejectCount.get(),
         activeLocalStreams = activeLocalStreams.get(),
+        lastStreamEvent = lastStreamEvent.get(),
     )
 }

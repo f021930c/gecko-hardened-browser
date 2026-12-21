@@ -119,21 +119,20 @@ jobs:
           sha256sum gecko-relay-windows-x64.exe GeckoHardened-arm64-v8a.apk GeckoHardened-android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.0.0 / Latest)
+      - name: Publish Release (v2.1.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.0.0"
+            TAG_NAME="v2.1.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.0.0 — Mozilla Firefox Reference Browser Edition (`MPL-2.0`)
+          ## GeckoHardened v2.1.0 — Website Browsing Fix & One-Click 24/7 Windows Service
 
-          Full open-source **Mozilla Firefox Reference Browser** (`MPL-2.0`, Android Components `164.0`) integrated with our fail-closed **WSS + inner AES-256-GCM Windows Relay**:
-          - **Full Firefox UI:** Multi-tab tray, Private Browsing tabs, AwesomeBar autocomplete, Reader View, Find in Page, Tracking Protection, and Add-ons Manager (uBlock Origin, etc.).
-          - **Cold-Restart & Reconnect Fixes:** Replaced Google Tink (`security-crypto`) with direct zero-reflection Android Keystore `AES/GCM/NoPadding` storage and eliminated `NetworkCallback` mid-handshake WebSocket resets.
+          - **Android Website Loading Fix:** Eliminated the `proxy-guard` private-browsing startup deadlock that cancelled web requests and enabled GeckoView's native C++ `geckoview-config.yaml` SOCKS5 connections on `127.0.0.1` alongside a race-free single-channel `/ws/tunnel` stream reader.
+          - **One-Click 24/7 Windows Background Service:** Simply **double-click `gecko-relay-windows-x64.exe`** on Windows (click **Yes** on the UAC prompt) — it automatically migrates your existing `config.json` PSK into `C:\ProgramData\GeckoRelay\`, installs `GeckoRelayService` set to **Automatic Boot Startup** + **2-second Always-Restart Recovery**, and runs invisibly 24/7 in the background with no console window required.
 
           | Platform | File | Description |
           | :--- | :--- | :--- |

@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.0.0` Mozilla Firefox Reference Browser (`MPL-2.0`) Edition
+## 1. Current Milestone: `v2.1.0` Website Browsing Fix & One-Click 24/7 Windows Service
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |

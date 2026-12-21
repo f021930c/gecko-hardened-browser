@@ -59,17 +59,12 @@ flowchart LR
 
 ## 🚀 3-Minute Setup Guide
 
-### Step 1 — Start the Windows Relay Service
-1. Download **[`gecko-relay-windows-x64.exe`](../../releases/latest/download/gecko-relay-windows-x64.exe)** and place it in a dedicated folder (e.g. `C:\GeckoRelay\gecko-relay-windows-x64.exe`).
-2. Open **PowerShell as Administrator** and install + start the background Windows Service:
-   ```powershell
-   cd C:\GeckoRelay
-   .\gecko-relay-windows-x64.exe install
-   .\gecko-relay-windows-x64.exe start
-   .\gecko-relay-windows-x64.exe status
-   ```
-   *(Or run `.\gecko-relay-windows-x64.exe run` in a regular terminal window for interactive testing.)*
-3. Copy the **64-character `Relay PSK`** printed in the console (also saved in `C:\GeckoRelay\config.json`; view anytime with `.\gecko-relay-windows-x64.exe show-config`).
+### Step 1 — Install the 24/7 Windows Relay Service (Double-Click!)
+1. Download **[`gecko-relay-windows-x64.exe`](../../releases/latest/download/gecko-relay-windows-x64.exe)** on your Windows PC and **double-click it** (click **Yes** on the Windows UAC Administrator prompt).
+2. It automatically:
+   - Installs itself permanently to `C:\ProgramData\GeckoRelay\gecko-relay.exe` (migrating any existing `config.json` & PSK from your `Downloads` folder automatically!).
+   - Registers and starts **`GeckoRelayService`** in the background with **Automatic Windows Boot Startup** (runs before login, zero terminal window needed) and **Always-Restart Crash Recovery** (restarts within 2s if ever stopped).
+3. Copy the **64-character `Relay PSK`** displayed in the setup summary (also stored in `C:\ProgramData\GeckoRelay\config.json`; view anytime via `gecko-relay-windows-x64.exe show-config` or `status`).
 
 ---
 

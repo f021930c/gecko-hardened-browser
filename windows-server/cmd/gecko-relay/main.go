@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -20,10 +22,10 @@ import (
 
 const ServiceName = "GeckoRelayService"
 const ServiceDisplayName = "GeckoView Encrypted Relay Service"
-const ServiceDescription = "Local WebSocket + AES-256-GCM relay backend behind Pangolin or Cloudflare Zero Trust Tunnel."
+const ServiceDescription = "24/7 background WebSocket + AES-256-GCM relay behind Pangolin or Cloudflare Zero Trust Tunnel."
 
 func main() {
-	// If started automatically by Windows Service Control Manager, run service loop immediately.
+	// 1. If started by Windows Service Control Manager at boot/background, run service immediately.
 	if handled, err := maybeRunAsWindowsService(); handled {
 		if err != nil {
 			log.Fatalf("Windows service failed: %v", err)
@@ -33,58 +35,74 @@ func main() {
 
 	defaultCfgPath, _ := config.DefaultPath()
 	cfgPath := flag.String("config", defaultCfgPath, "Path to config.json")
+	sourceCfgPath := flag.String("source-config", "", "Existing config.json to migrate during service install")
 	flag.Parse()
 
-	cmd := "run"
+	// On Windows, double-clicking the .exe (no arguments) automatically installs & starts
+	// the permanent 24/7 auto-start background Windows Service!
+	defaultCmd := "run"
+	if runtime.GOOS == "windows" {
+		defaultCmd = "ensure-service"
+	}
+
+	cmd := defaultCmd
 	if flag.NArg() > 0 {
 		cmd = flag.Arg(0)
 	}
 
 	switch cmd {
-	case "run":
+	case "ensure-service", "install":
+		if err := ensurePermanentWindowsService(*cfgPath, *sourceCfgPath); err != nil {
+			fmt.Fprintf(os.Stderr, "\n[ERROR] Service setup failed: %v\n", err)
+			waitForEnterOnWindows()
+			os.Exit(1)
+		}
+	case "run", "console":
 		if err := runInteractive(*cfgPath); err != nil {
 			log.Fatalf("Error: %v", err)
 		}
 	case "show-config":
-		cfg, created, err := config.LoadOrInit(*cfgPath)
+		resolved := resolveActiveConfigPath(*cfgPath)
+		cfg, created, err := config.LoadOrInit(resolved)
 		if err != nil {
 			log.Fatalf("Config error: %v", err)
 		}
-		printBanner(cfg, *cfgPath, created)
-	case "install":
-		cfg, created, err := config.LoadOrInit(*cfgPath)
-		if err != nil {
-			log.Fatalf("Config error: %v", err)
-		}
-		printBanner(cfg, *cfgPath, created)
-		if err := installWindowsService(*cfgPath); err != nil {
-			log.Fatalf("Install failed (run PowerShell/CMD as Administrator): %v", err)
-		}
-		fmt.Println("Service installed successfully. Run `gecko-relay.exe start` to start it now.")
+		printBanner(cfg, resolved, created)
 	case "uninstall":
 		if err := uninstallWindowsService(); err != nil {
-			log.Fatalf("Uninstall failed: %v", err)
+			log.Fatalf("Uninstall failed (run as Administrator): %v", err)
 		}
-		fmt.Println("Service uninstalled.")
+		fmt.Println("GeckoRelayService stopped and uninstalled.")
 	case "start":
 		if err := startWindowsService(); err != nil {
-			log.Fatalf("Start failed: %v", err)
+			log.Fatalf("Start failed (run as Administrator): %v", err)
 		}
-		fmt.Println("Service started.")
+		fmt.Println("GeckoRelayService started.")
 	case "stop":
 		if err := stopWindowsService(); err != nil {
-			log.Fatalf("Stop failed: %v", err)
+			log.Fatalf("Stop failed (run as Administrator): %v", err)
 		}
-		fmt.Println("Service stopped.")
+		fmt.Println("GeckoRelayService stopped.")
 	case "status":
 		st, err := queryWindowsServiceStatus()
 		if err != nil {
 			log.Fatalf("Status query failed: %v", err)
 		}
 		fmt.Printf("%s status: %s\n", ServiceName, st)
+		resolved := resolveActiveConfigPath(*cfgPath)
+		if cfg, _, cErr := config.LoadOrInit(resolved); cErr == nil {
+			printBanner(cfg, resolved, false)
+		}
 	default:
-		fmt.Fprintf(os.Stderr, "Usage: gecko-relay.exe [-config path] [run|show-config|install|start|stop|status|uninstall]\n")
+		fmt.Fprintf(os.Stderr, "Usage: gecko-relay.exe [-config path] [ensure-service|install|status|start|stop|uninstall|show-config|console]\n")
 		os.Exit(2)
+	}
+}
+
+func waitForEnterOnWindows() {
+	if runtime.GOOS == "windows" {
+		fmt.Print("\nPress Enter to close this window...")
+		_, _ = bufio.NewReader(os.Stdin).ReadBytes('\n')
 	}
 }
 
