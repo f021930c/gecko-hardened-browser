@@ -336,32 +336,28 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 tabsManager.currentTab?.loadUrl(url)
             }
         }
-        val job = kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate,
-        ).launch {
-            relay.tunnelClient.state.collect { state ->
-                when (state) {
-                    is com.geckohardened.relay.TunnelState.Unconfigured -> {
-                        iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#EF4444"))
-                        iBinding.relayStatusText.text = "Unconfigured — Tap Tunnel"
+        val job = relay.observeOnMain { state ->
+            when (state) {
+                is com.geckohardened.relay.TunnelState.Unconfigured -> {
+                    iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#EF4444"))
+                    iBinding.relayStatusText.text = "Unconfigured — Tap Tunnel"
+                }
+                is com.geckohardened.relay.TunnelState.Connecting -> {
+                    iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#F59E0B"))
+                    iBinding.relayStatusText.text = "Connecting (${state.attempt})…"
+                }
+                is com.geckohardened.relay.TunnelState.Connected -> {
+                    relay.hasEverConnected = true
+                    if (state.serverTimezone.isNotBlank()) {
+                        relay.exitTimezone = state.serverTimezone
+                        state.serverTzOffsetMin?.let { relay.exitOffsetMin = it }
                     }
-                    is com.geckohardened.relay.TunnelState.Connecting -> {
-                        iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#F59E0B"))
-                        iBinding.relayStatusText.text = "Connecting (${state.attempt})…"
-                    }
-                    is com.geckohardened.relay.TunnelState.Connected -> {
-                        relay.hasEverConnected = true
-                        if (state.serverTimezone.isNotBlank()) {
-                            relay.exitTimezone = state.serverTimezone
-                            state.serverTzOffsetMin?.let { relay.exitOffsetMin = it }
-                        }
-                        iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#22C55E"))
-                        iBinding.relayStatusText.text = "Connected • ${state.rttMs} ms • ${state.exitIp}"
-                    }
-                    is com.geckohardened.relay.TunnelState.Blocked -> {
-                        iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#EF4444"))
-                        iBinding.relayStatusText.text = state.httpCode?.let { "Blocked ($it)" } ?: "Reconnecting…"
-                    }
+                    iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#22C55E"))
+                    iBinding.relayStatusText.text = "Connected • ${state.rttMs} ms • ${state.exitIp}"
+                }
+                is com.geckohardened.relay.TunnelState.Blocked -> {
+                    iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#EF4444"))
+                    iBinding.relayStatusText.text = state.httpCode?.let { "Blocked ($it)" } ?: "Reconnecting…"
                 }
             }
         }

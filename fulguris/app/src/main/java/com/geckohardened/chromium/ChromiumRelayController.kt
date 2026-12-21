@@ -11,7 +11,13 @@ import com.geckohardened.relay.EdgeHeader
 import com.geckohardened.relay.LoopbackCredentials
 import com.geckohardened.relay.LoopbackSocks5Server
 import com.geckohardened.relay.TunnelEndpointConfig
+import com.geckohardened.relay.TunnelState
 import com.geckohardened.relay.WssAeadTunnelClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -168,6 +174,12 @@ class ChromiumRelayController private constructor(private val appContext: Contex
         settingsStore.save(config)
         tunnelClient.updateConfig(config)
         ChromiumRelayService.sync(appContext, config.isComplete())
+    }
+
+    fun observeOnMain(onState: (TunnelState) -> Unit): Job {
+        return CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            tunnelClient.state.collect { state -> onState(state) }
+        }
     }
 
     private fun registerNetworkMonitor() {
