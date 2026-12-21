@@ -6,11 +6,14 @@ plugins {
     alias libs.plugins.android.application
 }
 
-def now = new Date()
+import java.time.LocalDateTime
+
+def now = LocalDateTime.now()
 def generatedVersionCode = (now.year - 2018) * 10_000_000 + now.dayOfYear * 10_000 + now.hour * 100 + now.minute
 
 android {
     namespace = 'com.geckohardened.chromium'
+    compileSdk = rootProject.config.compileSdkMajorVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
@@ -18,11 +21,6 @@ android {
     }
 
     buildToolsVersion = rootProject.config.buildToolsVersion
-    compileSdk {
-        version = release(rootProject.config.compileSdkMajorVersion) {
-            minorApiLevel = rootProject.config.compileSdkMinorVersion
-        }
-    }
 
     defaultConfig {
         applicationId = "com.geckohardened.chromium"
