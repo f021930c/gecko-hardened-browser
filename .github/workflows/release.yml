@@ -46,16 +46,13 @@ jobs:
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build \
             -trimpath -ldflags="-s -w" \
             -o dist/gecko-relay-linux-arm64 ./cmd/gecko-relay
+          cp ../docker-compose.yml dist/docker-compose.yml
 
       - name: Upload Server artifacts
         uses: actions/upload-artifact@v4
         with:
           name: server-binaries
-          path: |
-            windows-server/dist/gecko-relay-windows-x64.exe
-            windows-server/dist/gecko-relay-linux-amd64
-            windows-server/dist/gecko-relay-linux-arm64
-            docker-compose.yml
+          path: windows-server/dist/*
 
   build-docker:
     name: Build & Push Multi-Arch Docker Image (GHCR)
