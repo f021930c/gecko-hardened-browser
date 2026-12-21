@@ -19,6 +19,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.geckohardened.relay.EdgeHeader
 import com.geckohardened.relay.TunnelEndpointConfig
 import com.geckohardened.relay.TunnelState
 import java.util.UUID
@@ -68,15 +69,10 @@ object ChromiumDialogs {
 
         val etUrl = makeInput("https://browser.example.com", cur.serverUrl)
         val etPsk = makeInput("64-hex Relay PSK", cur.relayPskHex, password = true)
-        val hdrText = cur.customHeaders.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+        val hdrText = cur.edgeHeaders.joinToString("\n") { "${it.name}: ${it.value}" }
         val etHeaders = makeInput("Header-Name: value (one per line)", hdrText).apply {
             minLines = 2
             isSingleLine = false
-        }
-        val cbTz = CheckBox(darkCtx).apply {
-            text = "Match browser timezone to exit server"
-            isChecked = cur.syncExitTimezone
-            setTextColor(Color.WHITE)
         }
 
         root.addView(makeLabel("Tunnel HTTPS URL"))
@@ -85,26 +81,24 @@ object ChromiumDialogs {
         root.addView(etPsk)
         root.addView(makeLabel("Edge Token Headers (optional)"))
         root.addView(etHeaders)
-        root.addView(cbTz)
 
         val dlg = AlertDialog.Builder(darkCtx)
             .setTitle("Chromium Tunnel Settings")
             .setView(ScrollView(darkCtx).apply { addView(root) })
             .setPositiveButton("Save & Connect") { _, _ ->
-                val headers = linkedMapOf<String, String>()
+                val headers = mutableListOf<EdgeHeader>()
                 etHeaders.text.toString().lines().forEach { line ->
                     val idx = line.indexOf(':')
                     if (idx > 0) {
                         val k = line.substring(0, idx).trim()
                         val v = line.substring(idx + 1).trim()
-                        if (k.isNotEmpty() && v.isNotEmpty()) headers[k] = v
+                        if (k.isNotEmpty() && v.isNotEmpty()) headers.add(EdgeHeader(k, v))
                     }
                 }
                 val cfg = TunnelEndpointConfig(
                     serverUrl = etUrl.text.toString().trim(),
                     relayPskHex = etPsk.text.toString().trim(),
-                    customHeaders = headers,
-                    syncExitTimezone = cbTz.isChecked,
+                    edgeHeaders = headers,
                 )
                 relay.applyNewConfig(cfg)
             }

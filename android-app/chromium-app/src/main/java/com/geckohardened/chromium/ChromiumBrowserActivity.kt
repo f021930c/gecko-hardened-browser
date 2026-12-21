@@ -29,7 +29,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
-import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.geckohardened.relay.TunnelState
 import kotlinx.coroutines.flow.collectLatest
@@ -94,15 +93,11 @@ class ChromiumBrowserActivity : AppCompatActivity() {
         }
         webView.addJavascriptInterface(DebugBridge(), "__geckoChromiumDbg")
 
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_JAVASCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(
-                webView,
-                buildDocumentStartGuardScript(relay),
-                setOf("http://*/*", "https://*/*"),
-            )
-        }
-
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                view?.evaluateJavascript(buildDocumentStartGuardScript(relay), null)
+            }
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val u = request?.url ?: return true
                 val scheme = u.scheme?.lowercase() ?: ""

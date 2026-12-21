@@ -7,10 +7,12 @@ import android.net.NetworkCapabilities
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.geckohardened.relay.EdgeHeader
 import com.geckohardened.relay.LoopbackCredentials
 import com.geckohardened.relay.LoopbackSocks5Server
 import com.geckohardened.relay.TunnelEndpointConfig
 import com.geckohardened.relay.WssAeadTunnelClient
+import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.security.KeyStore
@@ -98,31 +100,36 @@ class ChromiumSettingsStore(context: Context) {
     }
 
     fun load(): TunnelEndpointConfig {
-        val enc = prefs.getString("cfg_blob", null) ?: return TunnelEndpointConfig()
-        val jsonStr = runCatching { decrypt(enc) }.getOrNull() ?: return TunnelEndpointConfig()
+        val enc = prefs.getString("cfg_blob", null) ?: return TunnelEndpointConfig("", "")
+        val jsonStr = runCatching { decrypt(enc) }.getOrNull() ?: return TunnelEndpointConfig("", "")
         return runCatching {
             val obj = JSONObject(jsonStr)
-            val hdrs = mutableMapOf<String, String>()
-            obj.optJSONObject("customHeaders")?.let { h ->
-                h.keys().forEach { k -> hdrs[k] = h.optString(k, "") }
+            val hdrs = mutableListOf<EdgeHeader>()
+            obj.optJSONArray("edgeHeaders")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val n = item.optString("name", "")
+                    val v = item.optString("value", "")
+                    if (n.isNotBlank() && v.isNotBlank()) hdrs.add(EdgeHeader(n, v))
+                }
             }
             TunnelEndpointConfig(
                 serverUrl = obj.optString("serverUrl", ""),
                 relayPskHex = obj.optString("relayPskHex", ""),
-                customHeaders = hdrs,
-                syncExitTimezone = obj.optBoolean("syncExitTimezone", true),
+                edgeHeaders = hdrs,
             )
-        }.getOrDefault(TunnelEndpointConfig())
+        }.getOrDefault(TunnelEndpointConfig("", ""))
     }
 
     fun save(config: TunnelEndpointConfig) {
-        val hdrObj = JSONObject()
-        config.customHeaders.forEach { (k, v) -> hdrObj.put(k, v) }
+        val arr = JSONArray()
+        config.edgeHeaders.forEach { h ->
+            arr.put(JSONObject().put("name", h.name).put("value", h.value))
+        }
         val obj = JSONObject()
             .put("serverUrl", config.serverUrl)
             .put("relayPskHex", config.relayPskHex)
-            .put("customHeaders", hdrObj)
-            .put("syncExitTimezone", config.syncExitTimezone)
+            .put("edgeHeaders", arr)
         prefs.edit().putString("cfg_blob", encrypt(obj.toString())).commit()
     }
 
