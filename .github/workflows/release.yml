@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.5
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.4.0
 
   build-android:
     name: Build Hardened Firefox Browser (.apk)
@@ -125,13 +125,14 @@ jobs:
           echo "ANDROID_KEY_ALIAS=geckohardened" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
 
-      - name: Run Kotlin unit tests & assemble Firefox Reference Browser APKs
+      - name: Run Kotlin unit tests & assemble Firefox & Chromium APKs
         run: |
           chmod +x android-app/gradlew
           ./android-app/gradlew -p android-app \
             :relay:testDebugUnitTest \
             :app:testDebugUnitTest \
             :app:assembleNightly \
+            :chromium-app:assembleRelease \
             --no-daemon --stacktrace
 
       - name: Stage APK outputs
@@ -139,6 +140,7 @@ jobs:
           mkdir -p android-dist
           cp android-app/app/build/outputs/apk/nightly/*arm64-v8a*.apk android-dist/GeckoHardened-arm64-v8a.apk
           cp android-app/app/build/outputs/apk/nightly/*universal*.apk android-dist/GeckoHardened-android.apk
+          cp android-app/chromium-app/build/outputs/apk/release/*.apk android-dist/GeckoHardened-Chromium.apk
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
@@ -171,31 +173,32 @@ jobs:
             gecko-relay-linux-amd64 \
             gecko-relay-linux-arm64 \
             GeckoHardened-arm64-v8a.apk \
-            GeckoHardened-android.apk > SHA256SUMS.txt
+            GeckoHardened-android.apk \
+            GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.3.5 / Latest)
+      - name: Publish Release (v2.4.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.3.5"
+            TAG_NAME="v2.4.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.3.5 — Restore Video Player Controls & 1-Tap Copy Errors / Full Debug
+          ## GeckoHardened v2.4.0 — Chromium Test Edition (`GeckoHardened-Chromium.apk`) + Firefox Edition
 
-          ### What's New in v2.3.5
-          - **In-Place Android Update:** Signed with the permanent release key — installs directly over `v2.3.0`–`v2.3.4` without uninstalling.
-          - **Restored Video Player UI/Controls:** Removed the `v2.3.4` `hotstar.com` `MediaSource.isTypeSupported` / `getStatusForPolicy` JS shim that caused Hotstar's player controls to disappear before mounting.
-          - **Better Audit & Debugging Tools (`DiagnosticsDialog.kt`):**
-            - The main **Audit** dialog now displays the **Recent Page / DRM / Video Errors** inline right below Widevine telemetry.
-            - Replaced separate copy buttons with direct **Copy Errors Only** and **Copy All Debug** (copies Audit + recent errors + full event log + native Android `MediaDrm`/`MediaCodec` logcat in one tap).
+          ### What's New in v2.4.0
+          - **New Side-by-Side Chromium Test APK (`GeckoHardened-Chromium.apk`, ~5 MB):**
+            - Installs **alongside** the Firefox app (`com.geckohardened.chromium`) without replacing it, signed with the permanent release key for in-place updates.
+            - Routes Android `WebView` + Widevine L1 DRM fail-closed through `LoopbackSocks5Server` (`ProxyController` `socks5://127.0.0.1:<port>`, no direct fallback), auto-grants `RESOURCE_PROTECTED_MEDIA_ID` for Widevine, blocks `RTCPeerConnection` WebRTC leaks & local/LAN SSRF, syncs exit timezone, and includes a **PC:ON/OFF** Desktop Mode toggle + **Audit** (`Copy Errors Only` / `Copy All Debug`).
+          - **Includes Firefox Edition (`v2.3.5`):** Restored Hotstar player controls + inline Audit errors.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
-          | **Android (ARM64)** | **`GeckoHardened-arm64-v8a.apk`** | **Recommended** signed ARM64 Firefox build for Pixel 6+ & modern phones |
+          | **Android Chromium (Test)** | **`GeckoHardened-Chromium.apk`** | **New** fail-closed Chromium WebView browser (`com.geckohardened.chromium`) for OTT DRM testing |
+          | **Android Firefox (ARM64)** | **`GeckoHardened-arm64-v8a.apk`** | Signed ARM64 Firefox Reference Browser build for Pixel 6+ |
           | **Android (Universal)** | **`GeckoHardened-android.apk`** | Universal signed APK (ARM64 + ARMv7 + x86_64) |
           | **Windows (x64)** | **`gecko-relay-windows-x64.exe`** | Double-click auto-installing 24/7 Windows Service |
           | **Linux (x64)** | **`gecko-relay-linux-amd64`** | Standalone Linux x86_64 binary (`sudo ./gecko-relay-linux-amd64 install` for `systemd`) |
@@ -210,6 +213,7 @@ jobs:
               release-assets/gecko-relay-linux-arm64 \
               release-assets/GeckoHardened-arm64-v8a.apk \
               release-assets/GeckoHardened-android.apk \
+              release-assets/GeckoHardened-Chromium.apk \
               release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
               --clobber --repo "$GITHUB_REPOSITORY"
@@ -221,6 +225,7 @@ jobs:
               release-assets/gecko-relay-linux-arm64 \
               release-assets/GeckoHardened-arm64-v8a.apk \
               release-assets/GeckoHardened-android.apk \
+              release-assets/GeckoHardened-Chromium.apk \
               release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
               --title "GeckoHardened $TAG_NAME — Firefox Android + Windows, Linux & Docker Relay" \

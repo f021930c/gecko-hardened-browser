@@ -1,0 +1,2 @@
+-keep class com.geckohardened.relay.** { *; }
+-keep class com.geckohardened.chromium.** { *; }

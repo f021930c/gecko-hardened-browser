@@ -1,0 +1,72 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+plugins {
+    alias libs.plugins.android.application
+}
+
+def now = new Date()
+def generatedVersionCode = (now.year - 2018) * 10_000_000 + now.dayOfYear * 10_000 + now.hour * 100 + now.minute
+
+android {
+    namespace = 'com.geckohardened.chromium'
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+        targetCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
+    }
+
+    buildToolsVersion = rootProject.config.buildToolsVersion
+    compileSdk {
+        version = release(rootProject.config.compileSdkMajorVersion) {
+            minorApiLevel = rootProject.config.compileSdkMinorVersion
+        }
+    }
+
+    defaultConfig {
+        applicationId = "com.geckohardened.chromium"
+        minSdk = rootProject.config.minSdkVersion
+        targetSdk = rootProject.config.targetSdkVersion
+        versionCode = generatedVersionCode
+        versionName = "2.4.0"
+    }
+
+    signingConfigs {
+        ciRelease {
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storeType ksPath.endsWith(".p12") ? "pkcs12" : "jks"
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+        }
+        release {
+            minifyEnabled = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
+                signingConfig = signingConfigs.ciRelease
+            } else {
+                signingConfig = signingConfigs.debug
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation project(':relay')
+    implementation libs.androidx.activity
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.webkit
+    implementation libs.google.material
+    implementation libs.kotlinx.coroutines.core
+}

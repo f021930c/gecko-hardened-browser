@@ -41,6 +41,7 @@ pluginManagement {
 
 include ':relay'
 include ':app'
+include ':chromium-app'
 
 gradle.projectsLoaded {
     gradle.rootProject.ext.config = [
