@@ -2,17 +2,18 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.4.0` Chromium Test Edition (`:chromium-app`) + Firefox Edition
+## 1. Current Milestone: `v2.5.0` Full-Featured Chromium Browser (Primary) + Firefox On Hold
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
 | **Wire Protocol Spec** | `docs/ai/PROTOCOL_SPEC.md` | Done | Shared deterministic hex vectors verified in Go & Kotlin JUnit tests |
 | **Multi-OS Relay Server & Service** | `windows-server/` | Done | Windows Service `.exe`, Linux `systemd` (`amd64`/`arm64`), Multi-Arch Docker (`ghcr.io/f021930c/gecko-relay`), 30d/180d tiered logs, 30s `/healthz` self-watchdog |
 | **Android Tunnel & Loopback SOCKS5** | `android-app/relay/` | Done | `WssAeadTunnelClient` (35s pong window, 300ms fast retry, exit timezone sync), `AeadFrameCodec`, `LoopbackSocks5Server` |
-| **Hardened Firefox Reference Browser** | `android-app/app/` | Done | Mozilla Reference Browser (`MPL-2.0`, AC `164.0`) + `RelayForegroundService` Wi-Fi keepalive + Widevine EME DRM + address-bar search + high-contrast dark dialogs |
-| **Hardened Chromium Test Browser** | `android-app/chromium-app/` | Done | Side-by-side (`com.geckohardened.chromium`) WebView + `ProxyController` `socks5://` fail-closed + Widevine `RESOURCE_PROTECTED_MEDIA_ID` + WebRTC/SSRF/Timezone guards |
+| **Hardened Chromium Browser (PRIMARY)** | `android-app/chromium-app/` | Done | Chrome-featured (`com.geckohardened.chromium`): pinch-to-zoom, multi-tab, pull-to-refresh, find-in-page, bookmarks, history, file upload, proxied downloads, Widevine L1 DRM (JioHotstar verified) |
+| **Hardened Firefox Reference Browser (ON HOLD)** | `android-app/app/` | On Hold | Frozen at `v2.3.5` as fallback; kept in repo unmodified |
 
-## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.3.5`)
+## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.5.0`)
+- **Chromium Primary Browser & Chrome Feature Parity (`v2.5.0`):** User confirmed JioHotstar Disney/Universal titles play cleanly on `GeckoHardened-Chromium.apk`. Promoted `android-app/chromium-app/` to primary Android browser and froze `android-app/app/` (Firefox) on hold as fallback. Added full Chrome Android features to `chromium-app`: pinch-to-zoom + text autosizing, multi-tab manager (`btnTabs` + `target="_blank"`), `SwipeRefreshLayout` pull-to-refresh, load progress bar, Chrome `⋮` menu (Bookmarks, History, Find in Page, Desktop Site, Copy Link, Clear Data), long-press link/image menu, `<input type="file">` upload, and `socks5://`-proxied downloads.
 - **Restored Player UI & 1-Tap Error Debugging (`v2.3.5`):** Reverted the `v2.3.4` `hotstar.com` `MediaSource.isTypeSupported`/`getStatusForPolicy` JS shim in `proxy-guard/background.js` (which prevented Hotstar's player controls from mounting), while keeping stock Firefox Android Widevine defaults (`v2.3.3`, Shaka Player L1 working). Upgraded `DiagnosticsDialog.kt` to show recent page/DRM/video errors inline in Audit with **Copy Errors Only** and **Copy All Debug** (Audit + Errors + Events + native `MediaDrm`/`MediaCodec` logcat).
 - **JioHotstar WebCompat Shim (`v2.3.4`):** Shaka Player Widevine L1 verified working on `v2.3.3`, while `hotstar.com` Disney/Universal titles hit `getStatusForPolicy NotSupportedError` + `ERROR 3 (DECODE)` (Mozilla WebCompat `#143193`/`#132686`). Added a `hotstar.com`-only shim in `proxy-guard/background.js` resolving `getStatusForPolicy` to `"usable"` and restricting `MediaSource.isTypeSupported` / `requestMediaKeySystemAccess` to H.264 (`avc1`) + AAC (`mp4a`).
 - **Stock Android Widevine Defaults & Native Logcat Capture (`v2.3.3`):** Shaka Player Demo + JioHotstar (`Loki`) still played 2s audio with black screen / tab reloads under custom `media.android-media-codec.preferred` / `media.gmp-widevinecdm.*` overrides. Stripped `GeckoConfigWriter.kt` back to stock Firefox Android Widevine defaults (`media.eme.enabled=true`, `require-app-approval=false`, autoplay), set `android:hardwareAccelerated="true"`, and added filtered native Android `logcat` (`MediaDrm`/`MediaCodec`/`CodecProxy`/`Crash`) to **Audit → Copy Audit + Errors**.
@@ -29,4 +30,4 @@
 
 ## 3. GitHub Repository & Automated Releases
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.4.0` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.5.0` / `latest`).

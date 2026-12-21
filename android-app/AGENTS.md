@@ -1,8 +1,15 @@
-# Android Hardened Firefox Reference Browser Rules (`android-app/AGENTS.md`)
+# Android Hardened Browser Rules (`android-app/AGENTS.md`)
 
-Scoped instructions for `android-app/` (based on official **Mozilla Firefox Reference Browser `MPL-2.0`**, `:relay` and `:app` modules).
+Scoped instructions for `android-app/` (`:relay`, **primary `:chromium-app`**, and **on-hold `:app`**).
 
-## Key Constraints
+## Primary Browser: `:chromium-app` (`com.geckohardened.chromium`)
+- **Fail-Closed Proxy:** `ChromiumBrowserActivity` arms `ProxyController.setProxyOverride("socks5://127.0.0.1:<port>")` (no `.addDirect()`) before loading any URL.
+- **Widevine DRM:** `WebChromeClient.onPermissionRequest` auto-grants `RESOURCE_PROTECTED_MEDIA_ID` and `mediaPlaybackRequiresUserGesture = false`.
+- **Hardening & Downloads:** Blocks non-HTTP(S) schemes (`intent://`, `market://`), blocks localhost/RFC1918 SSRF in `shouldInterceptRequest`, disables `RTCPeerConnection` + syncs exit timezone in `onPageStarted`, and routes file downloads via `java.net.Proxy(SOCKS, 127.0.0.1:<port>)` (never system `DownloadManager`).
+- **In-Place Updates:** `chromium-app/build.gradle` signs `release` with `signingConfigs.ciRelease` (`ANDROID_KEYSTORE_*`), `applicationId = "com.geckohardened.chromium"`, time-based `versionCode`.
+
+## On Hold / Fallback Browser: `:app` (Firefox Reference Browser `MPL-2.0`)
+- **DO NOT MODIFY `android-app/app/`** unless explicitly asked — kept in repo as fallback (GeckoView hit upstream `getStatusForPolicy` / Hotstar Disney DRM limitation). Reference constraints below remain for whenever it is revisited:
 1. **Multi-Process Guard (`BrowserApplication.onCreate()`):**
    - Check `if (!isMainProcess()) return` at line 1 of `onCreate()` BEFORE calling `RelayController`, `AppServicesInitializer`, or `GeckoRuntime` (GeckoView spawns `:tab0..:tab39`, `:gpu`, `:socket`, `:utility` child processes).
 2. **Strict Boot Ordering (`RelayController` + `EngineProvider`):**

@@ -31,7 +31,7 @@ android {
         minSdk = rootProject.config.minSdkVersion
         targetSdk = rootProject.config.targetSdkVersion
         versionCode = generatedVersionCode
-        versionName = "2.4.0"
+        versionName = "2.5.0"
     }
 
     signingConfigs {
@@ -68,6 +68,7 @@ dependencies {
     implementation libs.androidx.activity
     implementation libs.androidx.appcompat
     implementation libs.androidx.core.ktx
+    implementation libs.androidx.swiperefreshlayout
     implementation libs.androidx.webkit
     implementation libs.google.material
     implementation libs.kotlinx.coroutines.core
