@@ -270,11 +270,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             if (!x.isNaN() && !y.isNaN() && ::iCursorController.isInitialized) {
                 iCursorController.setPosition(x, y)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
     // While an HTML5 video is fullscreen the cursor must dispatch into (and overlay) the fullscreen
     // custom view instead of the WebView. See onShowCustomView / onHideCustomView.
@@ -368,6 +364,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     }
                 }
             }
+        }
         lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
                 job.cancel()
@@ -785,11 +782,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Otherwise use main menu button as anchor
             // Certainly calling sessions dialog from main menu option
             iBindingToolbarContent.buttonMore.let { iMenuSessions.show(it) }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     // Set whenever a menu was just closed
@@ -882,11 +875,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
             // Make it full screen gesture friendly
             setOnDismissListener { justClosedMenuCountdown() }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1181,11 +1170,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             val notificationManager: NotificationManager =
                     getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.createNotificationChannel(channel)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1226,11 +1211,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Restart our countdown
             // TODO: make that delay a settings option?
             mainHandler.postDelayed(iDisableFabs, 5000)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1323,11 +1304,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 return@setOnTouchInterceptor true
             }
             false
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1603,11 +1580,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 return@setOnTouchListener true
             }
             false
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1661,11 +1634,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             runnable.run()
             // Reset tries counter for the next time around
             iPopupMenuTries = 0
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1725,11 +1694,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             iBinding.layoutTabsRight.isVisible = false
             //iBinding.leftDrawer.isVisible = true
             //iBinding.rightDrawer.isVisible = true
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1754,11 +1719,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 v.removeFromParent()
                 getTabBarContainer().addView(v)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     private fun getBookmarksContainer(): ViewGroup = if (swapBookmarksAndTabs) {
@@ -1934,11 +1895,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             //        searchView.setText(url)
             //    }
             //}
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -1970,11 +1927,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         else {
             // Special URLs like home page and history just show search field then
             searchView.setText("")
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -2080,11 +2033,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     setToolbarColor()
                 }
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -2117,11 +2066,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         } else {
             // That should be the primary color from current theme
             mainHandler.post {applyToolbarColor(primaryColor)}
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -2272,11 +2217,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 // ctrlTabBack at the bottom
                 iBinding.fabInclude.fabBack.apply{removeFromParent()?.addView(this)}
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -2365,11 +2306,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         if (iCapturedRecentTabsIndices==null)
         {
             copyRecentTabsList()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -2381,11 +2318,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         if (iCapturedRecentTabsIndices!=null)
         {
             copyRecentTabsList()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -2418,11 +2351,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 tabsManager.tabChanged(tabsManager.indexOfTab(it.elementAt(iRecentTabIndex)), false, aGoingBack)
                 //mainHandler.postDelayed({tabsManager.tabChanged(tabsManager.indexOfTab(it.elementAt(iRecentTabIndex)))}, 300)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -2432,11 +2361,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iCapturedRecentTabsIndices?.let {
             iRecentTabIndex--
             if (iRecentTabIndex<0) iRecentTabIndex=it.size-1
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -2446,11 +2371,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iCapturedRecentTabsIndices?.let {
             iRecentTabIndex++
             if (iRecentTabIndex >= it.size) iRecentTabIndex = 0
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     // Needed to workaround that WSA bug:
@@ -3034,11 +2955,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             }
 
             else -> return false
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     // By using a manager, adds a bookmark and notifies third parties about that
@@ -3055,11 +2972,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     if (boolean) {
                         handleBookmarksChange()
                     }
-                lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+                }
     }
 
 
@@ -3079,11 +2992,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 // Move cursor to the end of our text
                 it.setSelection(it.length())
             }, 100)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3102,11 +3011,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 }
                 root.isVisible = true
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3242,11 +3147,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
         if (!searchView.hasFocus()) {
             iBindingToolbarContent.addressBarInclude.searchSslStatus.updateVisibilityForContent()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     private fun ImageView.updateVisibilityForContent() {
@@ -3285,11 +3186,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Assuming we don't need that for now
             // TODO: Clean-up properly
             //bookmarksView?.handleUpdatedUrl(url)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3329,11 +3226,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Even with half second extra delay animation would not trigger on HONOR Magic V2 so we settled for 1 second
             // Largish delay is fine here as this is only the edge case where a tab is opened from external app while Fulguris is not running
             }, if (userPreferences.onTabChangeShowAnimation) userPreferences.onTabChangeAnimationDuration.toLong()+1000 else 0)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3395,11 +3288,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 //                    animateTabFlipLeft(iTabViewContainerFront)
 //                }
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3428,11 +3317,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Also update states of menu toolbar
             iMenuCustom.iBinding.menuShortcutBack.isEnabled = canGoBack()
             iMenuCustom.iBinding.menuShortcutForward.isEnabled = canGoForward()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3451,11 +3336,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             else {
                 vibrator.vibrate(200) // Vibrate method for below API Level 26
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3617,11 +3498,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                             }
                         }
                     })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3656,11 +3533,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                             }
                         }
                     })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -3697,11 +3570,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                                 }
                             }
                         })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3736,11 +3605,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                             }
                         }
                     })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3762,11 +3627,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                             it.translationX = 0f
                         }
                     })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3788,11 +3649,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                         it.translationX = 0f
                     }
                 })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -3815,11 +3672,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                         iTabAnimator = null;
                         }
                     })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3843,11 +3696,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                         iTabAnimator = null;
                         }
                     })
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -3857,11 +3706,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     fun animateTabFlipLeft() {
         if (iTabAnimator==null && userPreferences.onTabBackShowAnimation) {
             animateTabFlipLeft(iTabViewContainerFront)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -3870,11 +3715,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     fun animateTabFlipRight() {
         if (iTabAnimator==null && userPreferences.onTabBackShowAnimation) {
             animateTabFlipRight(iTabViewContainerFront)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun showBlockedLocalFileDialog(onPositiveClick: Function0<Unit>) {
@@ -3946,11 +3787,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                             addBookmark(title, url)
                         }
                     }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun bookmarkItemClicked(entry: Bookmark.Entry) {
@@ -4045,11 +3882,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 Timber.e(e, "Failed to enter PiP mode")
                 snackbar(R.string.message_pip_not_supported)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -4084,11 +3917,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         else {
             cleanUpNoTabsContainers()
             showNoTabsEmptyState()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4139,11 +3968,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     else -> container.removeViewAt(0)
                 }
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4183,11 +4008,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
         if (isIncognito() && isFinishing) {
             overridePendingTransition(R.anim.fade_in_scale, R.anim.slide_down_out)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
@@ -4213,11 +4034,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     Timber.d(e, "Failed to clear PiP auto-enter params")
                 }
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4228,11 +4045,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         super.onUserLeaveHint()
         if (customView != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             enterPipMode()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun onBackPressed() {
@@ -4252,11 +4065,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     userPreferences.onTabBackShowAnimation) {
                 animateTabFlipRight(iTabViewContainerFront)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4272,11 +4081,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                     && userPreferences.onTabBackShowAnimation) {
                 animateTabFlipLeft(iTabViewContainerFront)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4327,11 +4132,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 // (infinite recursion) on API 35+.
                 finish()
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun onStop() {
@@ -4345,11 +4146,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // Make sure we pause the current tab then.
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && !isInPictureInPictureMode) {
             tabsManager.currentTab?.onPause()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4400,11 +4197,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 IntentFilter("$packageName.action.cursor_test_teleport"),
                 ContextCompat.RECEIVER_EXPORTED
             )
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -4492,11 +4285,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             if (iBinding.rightDrawer.parent==null) {
                 iBinding.drawerLayout.addView(iBinding.rightDrawer)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4567,11 +4356,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 url.isHistoryUri() -> tabsManager.newTab(historyPageInitializer, true)
                 else -> tabsManager.newTab(UrlInitializer(url), true)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4593,11 +4378,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         {
             // Make sure the status bar icons are still readable
             window.setStatusBarIconsColor(darkIcons && !userPreferences.useBlackStatusBar)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4738,11 +4519,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 val color = Color.BLACK or (palette?.getVibrantColor(defaultColor) ?: defaultColor)
                 applyToolbarColor(color);
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -4756,11 +4533,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // See: [R.drawable.card_bg_elevate]
             stateListDrawable.drawableForState(android.R.attr.state_focused).tint(ThemeUtils.getSearchBarFocusedColor(aColor))
             stateListDrawable.drawableForState(android.R.attr.state_enabled).tint(ThemeUtils.getSearchBarColor(aColor))
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -4787,11 +4560,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // We don't need filtering as this is just a text update from our engine rather than user performing text input and expecting search results
             // Filter deactivation was introduce to prevent https://github.com/Slion/Fulguris/issues/557
             searchView.setText(text,false)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4847,11 +4616,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // is restored from the "tab closed" snackbar or a new tab is created).
         if (number > 0) {
             iBinding.emptyTabsView.isVisible = false
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -4897,11 +4662,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // Since toolbar text depends on loading status we need to update it it changed
         if (!isLoading()) {
             updateToolBarText()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5049,11 +4810,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             closePanelBookmarks()
         } else {
             openBookmarks()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5106,11 +4863,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             scrollToCurrentTab()
         } catch (ex: Exception) {
             Timber.w(ex,"scrollToCurrentTab exception")
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5145,11 +4898,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 // Just focus our current item then for best keyboard navigation experience
                 findViewHolderForAdapterPosition(tabsManager.indexOfCurrentTab())?.itemView?.requestFocus()
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5160,11 +4909,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             closePanelTabs()
         } else {
             openTabs()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5178,11 +4923,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             iMenuSessions.dismiss()
         } else {
             showSessions()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -5241,11 +4982,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             }
         } else {
             super.onActivityResult(requestCode, resultCode, intent)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5348,11 +5085,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             } catch (e: Exception) {
                 Timber.d(e, "Failed to set PiP auto-enter params")
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun onHideCustomView() {
@@ -5418,11 +5151,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             } catch (e: Exception) {
                 Timber.d(e, "Failed to clear PiP auto-enter params")
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     private inner class VideoCompletionListener : MediaPlayer.OnCompletionListener, MediaPlayer.OnErrorListener {
@@ -5448,11 +5177,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // focus, and the soft keyboard does NOT, so editing the address field keeps the cursor).
         if (::iCursorController.isInitialized) {
             if (hasFocus) iCursorController.resumeCursor() else iCursorController.suspendCursor()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5469,11 +5194,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         } else if (closeBookmarksPanelIfOpen()) {
             // Don't do anything other than close the bookmarks drawer when the activity is being
             // delegated to.
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun onForwardButtonPressed() {
@@ -5481,11 +5202,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         if (currentTab?.canGoForward() == true) {
             currentTabGoForward()
             closePanels()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun onHomeButtonPressed() {
@@ -5585,11 +5302,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     override fun hideActionBar() {
         if (isFullScreen) {
             doHideToolBar()
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5692,11 +5405,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             showActionBar()
             iBindingToolbarContent.buttonMore.requestFocus()
             true
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -5718,11 +5427,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         }
         if (currentTab != null) {
             bookmarksView?.handleUpdatedUrl(currentTab.url)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     override fun handleBookmarkDeleted(bookmark: Bookmark) {
@@ -5741,11 +5446,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 startActivity(intent)
                 overridePendingTransition(R.anim.slide_up_in, R.anim.fade_out_scale)
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
 
@@ -5810,11 +5511,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             } else {
                 currentTab.reload()
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -5851,11 +5548,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 imm.hideSoftInputFromWindow(iBinding.findInPageInclude.searchQuery.windowToken, 0)
                 //tabsManager.currentTab?.requestFocus()
             }
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
@@ -6150,11 +5843,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private fun createKeyboardShortcuts() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             iShortcuts = fulguris.keyboard.Shortcuts(this)
-        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
-            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
-                job.cancel()
-            }
-        })
+        }
     }
 
     /**
