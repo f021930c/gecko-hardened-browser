@@ -13,7 +13,11 @@ def generatedVersionCode = (now.year - 2018) * 10_000_000 + now.dayOfYear * 10_0
 
 android {
     namespace = 'com.geckohardened.chromium'
-    compileSdk = rootProject.config.compileSdkMajorVersion
+    compileSdk {
+        version = release(rootProject.config.compileSdkMajorVersion) {
+            minorApiLevel = rootProject.config.compileSdkMinorVersion
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(rootProject.config.jvmTargetCompatibility)
