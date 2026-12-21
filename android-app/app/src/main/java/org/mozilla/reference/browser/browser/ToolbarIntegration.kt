@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mozilla.components.browser.domains.autocomplete.ShippedDomainsProvider
 import mozilla.components.browser.menu2.BrowserMenuController
-import mozilla.components.browser.state.search.selectedOrDefaultSearchEngine
+import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.store.BrowserStore
@@ -244,9 +244,12 @@ class ToolbarIntegration(
                             parentSessionId = null,
                         )
                     } else {
-                        context.components.useCases.sessionUseCases.loadUrl.invoke(
-                            "https://www.google.com/search?q=${Uri.encode(query)}",
-                        )
+                        val searchUrl = "https://www.google.com/search?q=${Uri.encode(query)}"
+                        if (context.components.core.store.state.selectedTab != null || sessionId != null) {
+                            context.components.useCases.sessionUseCases.loadUrl.invoke(searchUrl)
+                        } else {
+                            context.components.useCases.tabsUseCases.addTab.invoke(searchUrl, selectTab = true)
+                        }
                     }
                 }
             },

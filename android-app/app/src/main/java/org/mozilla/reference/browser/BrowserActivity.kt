@@ -22,7 +22,9 @@ import com.geckohardened.relay.TunnelState
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import mozilla.components.browser.state.action.SearchAction
 import mozilla.components.browser.state.state.WebExtensionState
+import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.concept.engine.EngineView
 import mozilla.components.feature.intent.ext.EXTRA_SESSION_ID
 import mozilla.components.lib.crash.Crash
@@ -168,6 +170,9 @@ open class BrowserActivity : AppCompatActivity() {
                         // Push server timezone to built-in extension for streaming DRM/geo consistency,
                         // and NEVER auto-reload the user's active tab or video!
                         relay.syncExitTimezoneToExtension(state.serverTimezone, state.serverTzOffsetMin)
+                        if (components.core.store.state.search.selectedOrDefaultSearchEngine == null) {
+                            components.core.store.dispatch(SearchAction.RefreshSearchEnginesAction)
+                        }
                     }
 
                     is TunnelState.Blocked -> {

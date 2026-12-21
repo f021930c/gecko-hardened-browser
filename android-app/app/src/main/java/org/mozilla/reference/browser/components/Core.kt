@@ -15,7 +15,6 @@ import mozilla.components.browser.icons.BrowserIcons
 import mozilla.components.browser.session.storage.SessionStorage
 import mozilla.components.browser.state.action.SearchAction
 import mozilla.components.browser.state.engine.EngineMiddleware
-import mozilla.components.browser.state.search.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.storage.sync.PlacesHistoryStorage
@@ -249,8 +248,10 @@ class Core(
         // Block fingerprinters & cryptominers while allowing OTT DRM entitlement / ad-stitching domains
         // (e.g. JioHotstar Movie/Series playback beacons) to succeed without video player errors.
         val trackingPolicy = TrackingProtectionPolicy.select(
-            TrackingProtectionPolicy.TrackingCategory.CRYPTOMINING,
-            TrackingProtectionPolicy.TrackingCategory.FINGERPRINTING,
+            trackingCategories = arrayOf(
+                TrackingProtectionPolicy.TrackingCategory.CRYPTOMINING,
+                TrackingProtectionPolicy.TrackingCategory.FINGERPRINTING,
+            ),
         )
         return when {
             normalMode && privateMode -> trackingPolicy
