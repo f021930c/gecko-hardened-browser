@@ -6,6 +6,7 @@ package org.mozilla.reference.browser.browser
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import mozilla.components.browser.domains.autocomplete.ShippedDomainsProvider
 import mozilla.components.browser.menu2.BrowserMenuController
+import mozilla.components.browser.state.search.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.store.BrowserStore
@@ -232,11 +234,21 @@ class ToolbarIntegration(
             context.components.core.store,
             context.components.useCases.sessionUseCases.loadUrl,
             { searchTerms ->
-                context.components.useCases.searchUseCases.defaultSearch.invoke(
-                    searchTerms = searchTerms,
-                    searchEngine = null,
-                    parentSessionId = null,
-                )
+                val query = searchTerms.trim()
+                if (query.isNotEmpty()) {
+                    val engine = context.components.core.store.state.search.selectedOrDefaultSearchEngine
+                    if (engine != null) {
+                        context.components.useCases.searchUseCases.defaultSearch.invoke(
+                            searchTerms = query,
+                            searchEngine = engine,
+                            parentSessionId = null,
+                        )
+                    } else {
+                        context.components.useCases.sessionUseCases.loadUrl.invoke(
+                            "https://www.google.com/search?q=${Uri.encode(query)}",
+                        )
+                    }
+                }
             },
             sessionId,
         )

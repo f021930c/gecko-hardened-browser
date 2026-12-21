@@ -44,7 +44,7 @@ import org.mozilla.reference.browser.relay.TunnelSettingsDialog
 /** Activity that holds the [BrowserFragment] and live Encrypted Relay status header. */
 open class BrowserActivity : AppCompatActivity() {
     private lateinit var crashIntegration: CrashIntegration
-    private var wasDisconnected = true
+    private var hasEverConnected = false
 
     private val sessionId: String?
         get() = SafeIntent(intent).getStringExtra(EXTRA_SESSION_ID)
@@ -135,49 +135,54 @@ open class BrowserActivity : AppCompatActivity() {
             relay.tunnelClient.state.collectLatest { state ->
                 when (state) {
                     is TunnelState.Unconfigured -> {
-                        wasDisconnected = true
+                        hasEverConnected = false
                         statusDot.setBackgroundColor(Color.parseColor("#EF4444"))
                         statusText.text = "Unconfigured — Tap to set Tunnel URL"
                         captiveBanner.visibility = View.GONE
                         overlay.visibility = View.VISIBLE
-                        overlayTitle.text = "Configure Your Windows Relay"
+                        overlayTitle.text = "Configure Your Encrypted Relay"
                         overlaySubtitle.text =
                             "Enter your Pangolin or Cloudflare Zero Trust URL, 64-hex Relay PSK, and optional token header. Firefox tabs remain locked fail-closed until connected."
                     }
 
                     is TunnelState.Connecting -> {
-                        wasDisconnected = true
                         statusDot.setBackgroundColor(Color.parseColor("#F59E0B"))
                         statusText.text = "Connecting (attempt ${state.attempt})…"
                         captiveBanner.visibility = View.GONE
-                        overlay.visibility = View.VISIBLE
-                        overlayTitle.text = "Connecting to Encrypted Relay…"
-                        overlaySubtitle.text =
-                            "Establishing WSS + inner AES-256-GCM tunnel with ${state.serverUrl}"
+                        // Do not cover an already-open tab/video during brief background->foreground heartbeats;
+                        // LoopbackSocks5Server still blocks new sockets fail-closed underneath.
+                        if (!hasEverConnected) {
+                            overlay.visibility = View.VISIBLE
+                            overlayTitle.text = "Connecting to Encrypted Relay…"
+                            overlaySubtitle.text =
+                                "Establishing WSS + inner AES-256-GCM tunnel with ${state.serverUrl}"
+                        }
                     }
 
                     is TunnelState.Connected -> {
+                        hasEverConnected = true
                         statusDot.setBackgroundColor(Color.parseColor("#22C55E"))
                         statusText.text = "Connected • ${state.rttMs} ms • Exit ${state.exitIp}"
                         captiveBanner.visibility = View.GONE
                         overlay.visibility = View.GONE
-                        if (wasDisconnected) {
-                            wasDisconnected = false
-                            // Reload active restored tab cleanly now that the encrypted tunnel is green
-                            runCatching { components.useCases.sessionUseCases.reload.invoke() }
-                        }
+                        // Push server timezone to built-in extension for streaming DRM/geo consistency,
+                        // and NEVER auto-reload the user's active tab or video!
+                        relay.syncExitTimezoneToExtension(state.serverTimezone, state.serverTzOffsetMin)
                     }
 
                     is TunnelState.Blocked -> {
-                        wasDisconnected = true
                         statusDot.setBackgroundColor(Color.parseColor("#EF4444"))
                         statusText.text =
-                            state.httpCode?.let { "Blocked (HTTP $it)" } ?: "Disconnected (Fail-Closed)"
+                            state.httpCode?.let { "Blocked (HTTP $it)" } ?: "Reconnecting (Fail-Closed)…"
                         captiveBanner.visibility =
                             if (state.isCaptivePortal) View.VISIBLE else View.GONE
-                        overlay.visibility = View.VISIBLE
-                        overlayTitle.text = "Tunnel Blocked (Fail-Closed)"
-                        overlaySubtitle.text = state.reason
+                        // Show blocking overlay only on fatal HTTP auth/gateway errors, captive portals,
+                        // or if never connected yet — never interrupt an active page on transient mobile handoffs.
+                        if (!hasEverConnected || state.httpCode != null || state.isCaptivePortal) {
+                            overlay.visibility = View.VISIBLE
+                            overlayTitle.text = "Tunnel Blocked (Fail-Closed)"
+                            overlaySubtitle.text = state.reason
+                        }
                     }
                 }
             }

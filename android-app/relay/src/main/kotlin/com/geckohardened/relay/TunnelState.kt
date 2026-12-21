@@ -18,6 +18,8 @@ sealed class TunnelState {
         val serverHostname: String,
         val serverVersion: String,
         val remoteActiveStreams: Long,
+        val serverTimezone: String = "",
+        val serverTzOffsetMin: Int? = null,
     ) : TunnelState()
 
     data class Blocked(

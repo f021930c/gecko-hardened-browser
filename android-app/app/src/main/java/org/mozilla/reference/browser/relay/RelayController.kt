@@ -34,10 +34,26 @@ class RelayController private constructor(private val appContext: Context) {
     @Volatile
     private var yamlConfigPath: String? = null
 
+    @Volatile
+    private var extensionPort: WebExtension.Port? = null
+
+    @Volatile
+    private var latestExitTimezone: String = ""
+
+    @Volatile
+    private var latestExitOffsetMin: Int? = null
+
     init {
         val saved = settingsStore.loadTunnelConfig()
         tunnelClient.updateConfig(saved)
+        RelayForegroundService.syncWithConfig(appContext, saved.isComplete())
         registerNetworkMonitor()
+    }
+
+    fun applyNewConfig(config: com.geckohardened.relay.TunnelEndpointConfig) {
+        settingsStore.saveTunnelConfig(config)
+        tunnelClient.updateConfig(config)
+        RelayForegroundService.syncWithConfig(appContext, config.isComplete())
     }
 
     @Synchronized
@@ -52,18 +68,32 @@ class RelayController private constructor(private val appContext: Context) {
     fun attachProxyGuardExtension(runtime: GeckoRuntime) {
         val messageDelegate = object : WebExtension.MessageDelegate {
             override fun onConnect(port: WebExtension.Port) {
+                extensionPort = port
                 port.setDelegate(
                     object : WebExtension.PortDelegate {
                         override fun onPortMessage(message: Any, port: WebExtension.Port) {
                             val obj = message as? JSONObject ?: return
                             when (obj.optString("type")) {
-                                "request_proxy_config" -> pushCredentials(port)
-                                "proxy_guard_ready" -> proxyGuardReady.complete(Unit)
+                                "request_proxy_config" -> {
+                                    pushCredentials(port)
+                                    pushCurrentTimezonePolicy()
+                                }
+                                "proxy_guard_ready" -> {
+                                    proxyGuardReady.complete(Unit)
+                                    pushCurrentTimezonePolicy()
+                                }
+                            }
+                        }
+
+                        override fun onDisconnect(port: WebExtension.Port) {
+                            if (extensionPort === port) {
+                                extensionPort = null
                             }
                         }
                     },
                 )
                 pushCredentials(port)
+                pushCurrentTimezonePolicy()
             }
         }
 
@@ -82,6 +112,25 @@ class RelayController private constructor(private val appContext: Context) {
                     proxyGuardReady.complete(Unit)
                 },
             )
+    }
+
+    fun syncExitTimezoneToExtension(timezone: String, offsetMin: Int?) {
+        latestExitTimezone = timezone
+        latestExitOffsetMin = offsetMin
+        pushCurrentTimezonePolicy()
+    }
+
+    fun pushCurrentTimezonePolicy() {
+        val port = extensionPort ?: return
+        val enabled = settingsStore.isMatchExitTimezoneEnabled() && latestExitTimezone.isNotBlank()
+        val msg = JSONObject()
+            .put("type", "timezone_sync")
+            .put("enabled", enabled)
+            .put("timezone", latestExitTimezone)
+        if (latestExitOffsetMin != null) {
+            msg.put("offsetMin", latestExitOffsetMin!!)
+        }
+        runCatching { port.postMessage(msg) }
     }
 
     private fun pushCredentials(port: WebExtension.Port) {

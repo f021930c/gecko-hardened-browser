@@ -5,12 +5,14 @@
 package org.mozilla.reference.browser.relay
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import androidx.appcompat.app.AlertDialog
 import com.geckohardened.relay.EdgeHeader
 import com.geckohardened.relay.TunnelEndpointConfig
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.mozilla.reference.browser.databinding.DialogTunnelSettingsBinding
 import org.mozilla.reference.browser.databinding.ItemEdgeHeaderBinding
 
@@ -18,12 +20,17 @@ object TunnelSettingsDialog {
 
     fun show(context: Context) {
         val relay = RelayController.get(context)
-        val inflater = LayoutInflater.from(context)
+        val darkCtx = ContextThemeWrapper(
+            context,
+            androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert,
+        )
+        val inflater = LayoutInflater.from(darkCtx)
         val binding = DialogTunnelSettingsBinding.inflate(inflater)
         val current = relay.settingsStore.loadTunnelConfig()
 
         binding.editServerUrl.setText(current.serverUrl)
         binding.editRelayPsk.setText(current.relayPskHex)
+        binding.chkMatchExitTimezone.isChecked = relay.settingsStore.isMatchExitTimezoneEnabled()
 
         val rowBindings = mutableListOf<ItemEdgeHeaderBinding>()
 
@@ -57,15 +64,20 @@ object TunnelSettingsDialog {
             addHeaderRow("", "")
         }
 
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = AlertDialog.Builder(darkCtx)
             .setTitle("Encrypted Tunnel & Zero-Trust Auth")
             .setView(binding.root)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save & Connect", null)
             .create()
 
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.parseColor("#111827")))
+
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.parseColor("#94A3B8"))
+            val posBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            posBtn?.setTextColor(Color.parseColor("#38BDF8"))
+            posBtn?.setOnClickListener {
                 val url = binding.editServerUrl.text.toString().trim()
                 val psk = binding.editRelayPsk.text.toString().trim()
                 val headers = rowBindings.mapNotNull { r ->
@@ -87,8 +99,9 @@ object TunnelSettingsDialog {
                     return@setOnClickListener
                 }
 
-                relay.settingsStore.saveTunnelConfig(candidate)
-                relay.tunnelClient.updateConfig(candidate)
+                relay.settingsStore.setMatchExitTimezoneEnabled(binding.chkMatchExitTimezone.isChecked)
+                relay.applyNewConfig(candidate)
+                relay.pushCurrentTimezonePolicy()
                 dialog.dismiss()
             }
         }
@@ -101,7 +114,7 @@ object TunnelSettingsDialog {
             return "Enter your Pangolin or Cloudflare HTTPS tunnel URL."
         }
         if (!TunnelEndpointConfig.isValidHexPsk(cfg.relayPskHex)) {
-            return "Relay PSK must be the exact 64-character hex string printed by gecko-relay.exe."
+            return "Relay PSK must be the exact 64-character hex string printed by gecko-relay."
         }
         return try {
             cfg.buildWebSocketUrl("/ws/status")

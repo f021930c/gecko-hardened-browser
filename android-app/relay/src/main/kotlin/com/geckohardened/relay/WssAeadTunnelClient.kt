@@ -210,7 +210,11 @@ class WssAeadTunnelClient {
                         isCaptivePortal = captivePortalDetected,
                     )
                 }
-                val backoffMs = minOf(15_000L, 1_000L * (1L shl minOf(attempt - 1, 4)))
+                val backoffMs = if (attempt == 1) {
+                    300L // Instant 300ms fast-reconnect on transient mobile network handoff
+                } else {
+                    minOf(15_000L, 1_000L * (1L shl minOf(attempt - 2, 4)))
+                }
                 attempt++
                 delay(backoffMs)
             }
@@ -276,20 +280,24 @@ class WssAeadTunnelClient {
                     throw IOException("Status keepalive send failed")
                 }
 
-                val encPong = withTimeout(15_000L) { rawFrames.receive() }
+                val encPong = withTimeout(35_000L) { rawFrames.receive() }
                 val pongJson = JSONObject(String(recvCipher.open(encPong), Charsets.UTF_8))
                 val rtt = maxOf(1L, System.currentTimeMillis() - pongJson.optLong("client_time_ms", sentAt))
+                val tzName = pongJson.optString("timezone", "").trim()
+                val tzOffset = if (pongJson.has("tz_offset_min")) pongJson.optInt("tz_offset_min") else null
 
                 _state.value = TunnelState.Connected(
                     serverUrl = cfg.serverUrl,
                     rttMs = rtt,
                     exitIp = pongJson.optString("exit_ip", "unknown"),
-                    serverHostname = pongJson.optString("hostname", "windows-relay"),
-                    serverVersion = pongJson.optString("server_version", "1.0.0"),
+                    serverHostname = pongJson.optString("hostname", "gecko-relay"),
+                    serverVersion = pongJson.optString("server_version", "2.2.0"),
                     remoteActiveStreams = pongJson.optLong("active_streams", 0L),
+                    serverTimezone = tzName,
+                    serverTzOffsetMin = tzOffset,
                 )
 
-                delay(15_000L)
+                delay(18_000L)
             }
         } finally {
             runCatching { ws.close(1000, "closing status loop") }

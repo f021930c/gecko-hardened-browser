@@ -5,8 +5,11 @@
 package org.mozilla.reference.browser.relay
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.ContextThemeWrapper
+import androidx.appcompat.app.AlertDialog
 import com.geckohardened.relay.TunnelState
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.mozilla.reference.browser.ext.components
 
 object DiagnosticsDialog {
@@ -58,12 +61,17 @@ object DiagnosticsDialog {
             "Open WebRTC Surface Check (browserleaks)" to "https://browserleaks.com/webrtc",
         )
 
-        MaterialAlertDialogBuilder(context)
+        val darkCtx = ContextThemeWrapper(
+            context,
+            androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert,
+        )
+
+        val dialog = AlertDialog.Builder(darkCtx)
             .setTitle("Hardening & Leak Telemetry")
             .setMessage(report)
             .setPositiveButton("Close", null)
             .setNeutralButton("Run Leak Tabs…") { _, _ ->
-                MaterialAlertDialogBuilder(context)
+                val sub = AlertDialog.Builder(darkCtx)
                     .setTitle("In-Browser Leak Verification")
                     .setItems(testPages.map { it.first }.toTypedArray()) { _, which ->
                         context.components.useCases.tabsUseCases.addTab(
@@ -71,11 +79,15 @@ object DiagnosticsDialog {
                             selectTab = true,
                         )
                     }
-                    .show()
+                    .create()
+                sub.window?.setBackgroundDrawable(ColorDrawable(Color.parseColor("#111827")))
+                sub.show()
             }
             .setNegativeButton("Reconnect") { _, _ ->
                 relay.tunnelClient.reconnectNow()
             }
-            .show()
+            .create()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.parseColor("#111827")))
+        dialog.show()
     }
 }

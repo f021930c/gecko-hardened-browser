@@ -33,6 +33,10 @@ class GeckoConfigWriterTest {
         assertEquals(false, prefs["network.http.http3.enabled"])
         assertEquals(false, prefs["network.http.altsvc.enabled"])
         assertEquals(false, prefs["media.peerconnection.enabled"])
+        assertEquals(true, prefs["media.eme.enabled"])
+        assertEquals(false, prefs["media.eme.require-app-approval"])
+        assertEquals(true, prefs["media.mediadrm-widevinecdm.visible"])
+        assertEquals(0, prefs["media.autoplay.default"])
         assertEquals(false, prefs["network.captive-portal-service.enabled"])
         assertEquals(false, prefs["network.connectivity-service.enabled"])
     }

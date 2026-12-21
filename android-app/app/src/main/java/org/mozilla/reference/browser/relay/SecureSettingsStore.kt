@@ -72,6 +72,13 @@ class SecureSettingsStore(context: Context) {
         writeEncryptedPayload(root.toString())
     }
 
+    fun isMatchExitTimezoneEnabled(): Boolean =
+        prefs.getBoolean(KEY_MATCH_EXIT_TZ, true)
+
+    fun setMatchExitTimezoneEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_MATCH_EXIT_TZ, enabled).apply()
+    }
+
     private fun readDecryptedPayload(): String? {
         val ivB64 = prefs.getString(KEY_IV, null) ?: return null
         val ctB64 = prefs.getString(KEY_CIPHERTEXT, null) ?: return null
@@ -139,5 +146,6 @@ class SecureSettingsStore(context: Context) {
         private const val PREFS_FILE = "geckohardened_keystore_prefs_v2"
         private const val KEY_IV = "aes_gcm_iv"
         private const val KEY_CIPHERTEXT = "aes_gcm_ct"
+        private const val KEY_MATCH_EXIT_TZ = "match_exit_timezone"
     }
 }

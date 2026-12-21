@@ -1,4 +1,4 @@
-name: Build & Publish Downloads (Windows + Android)
+name: Build & Publish Downloads (Windows + Linux + Docker + Android)
 
 on:
   push:
@@ -8,10 +8,11 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
-  build-windows:
-    name: Build Windows Relay (.exe & Service)
+  build-servers:
+    name: Build Windows & Linux Relay Services
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,26 +24,69 @@ jobs:
           go-version-file: windows-server/go.mod
           cache-dependency-path: windows-server/go.sum
 
-      - name: Run protocol, SSRF & race-detector tests
+      - name: Run cross-OS static analysis, log-retention & race tests
         working-directory: windows-server
         run: |
           go vet ./...
           GOOS=windows GOARCH=amd64 go vet ./...
+          GOOS=linux GOARCH=amd64 go vet ./...
+          GOOS=linux GOARCH=arm64 go vet ./...
           go test -race -v ./...
 
-      - name: Cross-compile gecko-relay-windows-x64.exe
+      - name: Cross-compile Windows & Linux service binaries
         working-directory: windows-server
         run: |
           mkdir -p dist
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build \
             -trimpath -ldflags="-s -w" \
             -o dist/gecko-relay-windows-x64.exe ./cmd/gecko-relay
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build \
+            -trimpath -ldflags="-s -w" \
+            -o dist/gecko-relay-linux-amd64 ./cmd/gecko-relay
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build \
+            -trimpath -ldflags="-s -w" \
+            -o dist/gecko-relay-linux-arm64 ./cmd/gecko-relay
 
-      - name: Upload Windows artifact
+      - name: Upload Server artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: windows-relay
-          path: windows-server/dist/gecko-relay-windows-x64.exe
+          name: server-binaries
+          path: |
+            windows-server/dist/gecko-relay-windows-x64.exe
+            windows-server/dist/gecko-relay-linux-amd64
+            windows-server/dist/gecko-relay-linux-arm64
+            docker-compose.yml
+
+  build-docker:
+    name: Build & Push Multi-Arch Docker Image (GHCR)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push ghcr.io/${{ github.repository_owner }}/gecko-relay
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.2.0
 
   build-android:
     name: Build Hardened Firefox Browser (.apk)
@@ -92,7 +136,6 @@ jobs:
       - name: Stage APK outputs
         run: |
           mkdir -p android-dist
-          ls -lh android-app/app/build/outputs/apk/nightly/
           cp android-app/app/build/outputs/apk/nightly/*arm64-v8a*.apk android-dist/GeckoHardened-arm64-v8a.apk
           cp android-app/app/build/outputs/apk/nightly/*universal*.apk android-dist/GeckoHardened-android.apk
 
@@ -104,7 +147,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release Downloads
-    needs: [ build-windows, build-android ]
+    needs: [ build-servers, build-docker, build-android ]
     runs-on: ubuntu-latest
     steps:
       - name: Download built artifacts
@@ -116,47 +159,63 @@ jobs:
       - name: Generate SHA256SUMS.txt
         working-directory: release-assets
         run: |
-          sha256sum gecko-relay-windows-x64.exe GeckoHardened-arm64-v8a.apk GeckoHardened-android.apk > SHA256SUMS.txt
+          sha256sum \
+            gecko-relay-windows-x64.exe \
+            gecko-relay-linux-amd64 \
+            gecko-relay-linux-arm64 \
+            GeckoHardened-arm64-v8a.apk \
+            GeckoHardened-android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.1.0 / Latest)
+      - name: Publish Release (v2.2.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.1.0"
+            TAG_NAME="v2.2.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.1.0 — Website Browsing Fix & One-Click 24/7 Windows Service
+          ## GeckoHardened v2.2.0 — OTT DRM Video Fix, Background Keepalive, Linux & Docker
 
-          - **Android Website Loading Fix:** Eliminated the `proxy-guard` private-browsing startup deadlock that cancelled web requests and enabled GeckoView's native C++ `geckoview-config.yaml` SOCKS5 connections on `127.0.0.1` alongside a race-free single-channel `/ws/tunnel` stream reader.
-          - **One-Click 24/7 Windows Background Service:** Simply **double-click `gecko-relay-windows-x64.exe`** on Windows (click **Yes** on the UAC prompt) — it automatically migrates your existing `config.json` PSK into `C:\ProgramData\GeckoRelay\`, installs `GeckoRelayService` set to **Automatic Boot Startup** + **2-second Always-Restart Recovery**, and runs invisibly 24/7 in the background with no console window required.
+          ### What's New
+          - **Android OTT Series & Movies Playback:** Enabled Widevine EME DRM (`media.eme.enabled`, `media.mediadrm-widevinecdm.visible`, `SitePermissionsRules.mediaKeySystemAccess = ALLOWED`), seamless autoplay, OTT-compatible tracking protection, immersive fullscreen video, and automatic **Exit-Server Timezone Sync** (`Intl.DateTimeFormat` / `Date.getTimezoneOffset` matched to your relay exit region).
+          - **No App-Switch Drop or Auto-Refresh:** Added `RelayForegroundService` Wi-Fi/socket keepalive so switching apps on Android 15/16 never freezes the tunnel, and removed page auto-reload on reconnect.
+          - **Address Bar Search & High-Contrast Dark Dialogs:** Typing any non-URL text in the address bar searches immediately; Tunnel & Audit dialogs now use crisp white-on-slate dark mode styling.
+          - **Windows, Linux & Docker 24/7 Self-Healing Servers:** Added standalone Linux (`amd64` & `arm64`) `systemd` auto-installing binaries and multi-arch Docker image (`ghcr.io/f021930c/gecko-relay:latest`), all with a built-in **30s `/healthz` self-watchdog**, panic recovery, and **tiered log retention** (**30 days** for daily 10 MB operational logs; **180 days** for crash & security logs).
 
-          | Platform | File | Description |
+          | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
-          | **Android (Pixel / 64-bit ARM)** | **`GeckoHardened-arm64-v8a.apk`** | **Recommended (~95 MB)** signed ARM64 Firefox build for Pixel 6+ and modern Android phones |
+          | **Android (ARM64)** | **`GeckoHardened-arm64-v8a.apk`** | **Recommended** signed ARM64 Firefox build for Pixel 6+ & modern phones |
           | **Android (Universal)** | **`GeckoHardened-android.apk`** | Universal signed APK (ARM64 + ARMv7 + x86_64) |
-          | **Windows (x64)** | **`gecko-relay-windows-x64.exe`** | Standalone Windows Relay Executable & Native Windows Service (`127.0.0.1:8787`) |
-          | **Checksums** | `SHA256SUMS.txt` | SHA-256 integrity hashes for all binaries |
+          | **Windows (x64)** | **`gecko-relay-windows-x64.exe`** | Double-click auto-installing 24/7 Windows Service |
+          | **Linux (x64)** | **`gecko-relay-linux-amd64`** | Standalone Linux x86_64 binary (`sudo ./gecko-relay-linux-amd64 install` for `systemd`) |
+          | **Linux (ARM64)** | **`gecko-relay-linux-arm64`** | Standalone Linux ARM64 binary (Raspberry Pi / Oracle ARM / ARM VPS) |
+          | **Docker (Multi-Arch)** | `ghcr.io/f021930c/gecko-relay:latest` | Self-healing Docker container (`docker-compose.yml` attached below) |
           EOF
 
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" \
               release-assets/gecko-relay-windows-x64.exe \
+              release-assets/gecko-relay-linux-amd64 \
+              release-assets/gecko-relay-linux-arm64 \
               release-assets/GeckoHardened-arm64-v8a.apk \
               release-assets/GeckoHardened-android.apk \
+              release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
               --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG_NAME" --notes-file release-notes.md --latest --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG_NAME" \
               release-assets/gecko-relay-windows-x64.exe \
+              release-assets/gecko-relay-linux-amd64 \
+              release-assets/gecko-relay-linux-arm64 \
               release-assets/GeckoHardened-arm64-v8a.apk \
               release-assets/GeckoHardened-android.apk \
+              release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
-              --title "GeckoHardened $TAG_NAME — Firefox Reference Browser Edition & Windows Service" \
+              --title "GeckoHardened $TAG_NAME — Firefox Android + Windows, Linux & Docker Relay" \
               --notes-file release-notes.md \
               --latest \
               --repo "$GITHUB_REPOSITORY"

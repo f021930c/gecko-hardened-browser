@@ -2,6 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="#111827"
     android:padding="20dp">
 
     <LinearLayout
@@ -13,6 +14,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Pangolin / Cloudflare Tunnel URL"
+            android:textColor="#F8FAFC"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -20,17 +22,24 @@
             android:id="@+id/editServerUrl"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_dialog_input"
             android:hint="https://relay.yourdomain.com"
             android:inputType="textUri"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp"
             android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#94A3B8"
+            android:textCursorDrawable="@null"
             android:textSize="14sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Relay PSK (64-char hex from Windows gecko-relay.exe)"
+            android:text="Relay PSK (64-char hex from gecko-relay)"
+            android:textColor="#F8FAFC"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -38,17 +47,35 @@
             android:id="@+id/editRelayPsk"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_dialog_input"
             android:fontFamily="monospace"
             android:hint="64-character hex secret key"
             android:inputType="textVisiblePassword|textNoSuggestions"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#94A3B8"
+            android:textCursorDrawable="@null"
             android:textSize="13sp" />
+
+        <CheckBox
+            android:id="@+id/chkMatchExitTimezone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:buttonTint="#38BDF8"
+            android:checked="true"
+            android:text="Sync browser timezone to relay exit region (fixes streaming apps)"
+            android:textColor="#E2E8F0"
+            android:textSize="12.5sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:text="Edge Auth Token Headers (Optional)"
+            android:textColor="#F8FAFC"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -70,6 +97,7 @@
                     android:layout_height="36dp"
                     android:text="+ Pangolin"
                     android:textAllCaps="false"
+                    android:textColor="#38BDF8"
                     android:textSize="12sp" />
 
                 <Button
@@ -80,6 +108,7 @@
                     android:layout_marginStart="4dp"
                     android:text="+ CF Service"
                     android:textAllCaps="false"
+                    android:textColor="#38BDF8"
                     android:textSize="12sp" />
 
                 <Button
@@ -90,6 +119,7 @@
                     android:layout_marginStart="4dp"
                     android:text="+ Bearer"
                     android:textAllCaps="false"
+                    android:textColor="#38BDF8"
                     android:textSize="12sp" />
 
                 <Button
@@ -100,6 +130,7 @@
                     android:layout_marginStart="4dp"
                     android:text="+ Custom"
                     android:textAllCaps="false"
+                    android:textColor="#38BDF8"
                     android:textSize="12sp" />
             </LinearLayout>
         </HorizontalScrollView>
@@ -116,7 +147,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:textColor="#EF4444"
+            android:textColor="#F87171"
             android:textSize="12sp"
             android:visibility="gone" />
 

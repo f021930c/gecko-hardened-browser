@@ -49,31 +49,20 @@ func (s *relayWinService) Execute(_ []string, r <-chan svc.ChangeRequest, change
 	if err != nil {
 		return false, 1
 	}
-	logger, closer := buildLogger(s.cfgPath, cfg.LogFile, false)
-	if closer != nil {
-		defer closer.Close()
+	logMgr, err := openLogManager(s.cfgPath, cfg, false)
+	if err != nil {
+		return false, 1
 	}
+	defer logMgr.Close()
+	logMgr.ImportantLog.Printf("GeckoRelayService starting in background")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Supervised loop inside the service itself as a first line of always-alive defense
-	// (backed up by Windows SCM SetRecoveryActions 24/7 auto-restart).
 	doneCh := make(chan struct{})
 	go func() {
 		defer close(doneCh)
-		for {
-			err := serveUntilDone(ctx, cfg, logger)
-			if ctx.Err() != nil {
-				return
-			}
-			logger.Printf("Server loop exited unexpectedly (%v); restarting in 2s...", err)
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(2 * time.Second):
-			}
-		}
+		serveWithSelfWatchdog(ctx, cfg, logMgr)
 	}()
 
 	changes <- svc.Status{State: svc.Running, Accepts: cmdsAccepted}
@@ -139,7 +128,7 @@ func relaunchElevated(sourceCfgPath string) error {
 // ensurePermanentWindowsService auto-elevates via UAC if needed, copies gecko-relay.exe
 // and config.json into C:\ProgramData\GeckoRelay\, registers GeckoRelayService for
 // Automatic Boot Startup + Always-Restart recovery, and starts it immediately in the background.
-func ensurePermanentWindowsService(localCfgPath, migratedSourceCfg string) error {
+func ensurePermanentService(localCfgPath, migratedSourceCfg string) error {
 	if !isProcessElevated() {
 		fmt.Println("Requesting Windows Administrator permission to install & start GeckoRelayService...")
 		srcCfg := localCfgPath
@@ -291,7 +280,7 @@ func ensurePermanentWindowsService(localCfgPath, migratedSourceCfg string) error
 	fmt.Println("  - Auto-Start on Boot : ENABLED (runs before Windows login, no window needed)")
 	fmt.Println("  - Always-Restart     : ENABLED (auto-recovers within 2s if ever stopped/crashed)")
 	fmt.Printf("  - Service Binary     : %s\n", targetExe)
-	fmt.Printf("  - Background Log     : %s\n", filepath.Join(targetDir, cfg.LogFile))
+	fmt.Printf("  - Rotating Logs      : %s (%dd normal / %dd crash & important)\n", filepath.Join(targetDir, cfg.LogDir), cfg.LogRetentionDays, cfg.ImportantRetentionDays)
 	fmt.Println()
 	fmt.Println("  You can close this window — the relay service stays running 24/7!")
 	waitForEnterOnWindows()
@@ -317,7 +306,7 @@ func copyFile(src, dst string) error {
 	return out.Sync()
 }
 
-func uninstallWindowsService() error {
+func uninstallService() error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -338,7 +327,7 @@ func uninstallWindowsService() error {
 	return nil
 }
 
-func startWindowsService() error {
+func startService() error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -353,7 +342,7 @@ func startWindowsService() error {
 	return s.Start()
 }
 
-func stopWindowsService() error {
+func stopService() error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -369,7 +358,7 @@ func stopWindowsService() error {
 	return err
 }
 
-func queryWindowsServiceStatus() (string, error) {
+func queryServiceStatus() (string, error) {
 	m, err := mgr.Connect()
 	if err != nil {
 		return "", err

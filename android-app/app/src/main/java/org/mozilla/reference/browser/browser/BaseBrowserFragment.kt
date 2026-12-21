@@ -34,6 +34,7 @@ import mozilla.components.feature.session.ScreenOrientationFeature
 import mozilla.components.feature.session.SessionFeature
 import mozilla.components.feature.session.SwipeRefreshFeature
 import mozilla.components.feature.sitepermissions.SitePermissionsFeature
+import mozilla.components.feature.sitepermissions.SitePermissionsRules
 import mozilla.components.feature.tabs.WindowFeature
 import mozilla.components.feature.webauthn.WebAuthnFeature
 import mozilla.components.support.base.feature.ActivityResultHandler
@@ -395,6 +396,20 @@ open class BaseBrowserFragment : Fragment(), UserInteractionHandler, ActivityRes
                 fragmentManager = parentFragmentManager,
                 sessionId = sessionId,
                 storage = requireComponents.core.geckoSitePermissionsStorage,
+                sitePermissionsRules =
+                    SitePermissionsRules(
+                        camera = SitePermissionsRules.Action.ASK_TO_ALLOW,
+                        location = SitePermissionsRules.Action.BLOCKED,
+                        notification = SitePermissionsRules.Action.ASK_TO_ALLOW,
+                        microphone = SitePermissionsRules.Action.ASK_TO_ALLOW,
+                        autoplayAudible = SitePermissionsRules.AutoplayAction.ALLOWED,
+                        autoplayInaudible = SitePermissionsRules.AutoplayAction.ALLOWED,
+                        persistentStorage = SitePermissionsRules.Action.ALLOWED,
+                        mediaKeySystemAccess = SitePermissionsRules.Action.ALLOWED,
+                        crossOriginStorageAccess = SitePermissionsRules.Action.ALLOWED,
+                        localDeviceAccess = SitePermissionsRules.Action.BLOCKED,
+                        localNetworkAccess = SitePermissionsRules.Action.BLOCKED,
+                    ),
                 onNeedToRequestPermissions = { permissions ->
                     requestSitePermissionsLauncher.launch(permissions)
                 },
@@ -428,10 +443,12 @@ open class BaseBrowserFragment : Fragment(), UserInteractionHandler, ActivityRes
     private fun fullScreenChanged(enabled: Boolean) {
         if (enabled) {
             activity?.enterImmersiveMode()
+            activity?.findViewById<View>(R.id.topTunnelHeader)?.visibility = View.GONE
             toolbar.visibility = View.GONE
             engineView.setDynamicToolbarMaxHeight(0)
         } else {
             activity?.exitImmersiveMode()
+            activity?.findViewById<View>(R.id.topTunnelHeader)?.visibility = View.VISIBLE
             toolbar.visibility = View.VISIBLE
             engineView.setDynamicToolbarMaxHeight(resources.getDimensionPixelSize(R.dimen.browser_toolbar_height))
         }

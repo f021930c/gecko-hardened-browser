@@ -1,0 +1,26 @@
+services:
+  gecko-relay:
+    image: ghcr.io/f021930c/gecko-relay:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gecko-relay
+    restart: always
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      - LISTEN_ADDR=0.0.0.0:8787
+      # Optional: pin your 64-hex PSK or leave blank to auto-generate in ./gecko-relay-data/config.json
+      # - RELAY_PSK=
+      # Optional: explicit exit timezone sent to Android browser (e.g. Asia/Kolkata)
+      # - TZ=Asia/Kolkata
+      # - RELAY_TIMEZONE=Asia/Kolkata
+    volumes:
+      # Persists config.json + 30-day rotating daily logs + 180-day crash/important logs
+      - ./gecko-relay-data:/data
+    # Cap Docker's own stdout JSON logs too so container host logs never grow unbounded
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

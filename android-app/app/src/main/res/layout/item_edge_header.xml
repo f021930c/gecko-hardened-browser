@@ -11,9 +11,15 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="0.42"
+        android:background="@drawable/bg_dialog_input"
         android:hint="Header Name"
         android:inputType="textNoSuggestions"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="8dp"
         android:singleLine="true"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#94A3B8"
+        android:textCursorDrawable="@null"
         android:textSize="12sp" />
 
     <EditText
@@ -22,9 +28,15 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
         android:layout_weight="0.48"
+        android:background="@drawable/bg_dialog_input"
         android:hint="Token / Secret"
         android:inputType="textVisiblePassword|textNoSuggestions"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="8dp"
         android:singleLine="true"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#94A3B8"
+        android:textCursorDrawable="@null"
         android:textSize="12sp" />
 
     <Button
@@ -35,6 +47,6 @@
         android:minWidth="0dp"
         android:padding="0dp"
         android:text="✕"
-        android:textColor="#EF4444"
+        android:textColor="#F87171"
         android:textSize="13sp" />
 </LinearLayout>

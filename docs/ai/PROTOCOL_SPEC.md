@@ -64,9 +64,11 @@ After the 32-byte salt exchange, all frames on `/ws/status` are UTF-8 JSON objec
   {
     "type": "pong",
     "client_time_ms": 1734633000123,
-    "server_version": "1.0.0",
+    "server_version": "2.2.0",
     "exit_ip": "203.0.113.42",
     "hostname": "WIN-DESKTOP",
+    "timezone": "Asia/Kolkata",
+    "tz_offset_min": -330,
     "active_streams": 4,
     "uptime_sec": 8640
   }

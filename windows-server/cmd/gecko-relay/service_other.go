@@ -1,15 +1,15 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package main
 
 import "errors"
 
-var errWindowsOnly = errors.New("Windows Service management commands are only supported on Windows")
+var errServiceUnsupported = errors.New("native service installation is supported on Windows and Linux (use Docker or 'run' on this OS)")
 
-func resolveActiveConfigPath(fallback string) string               { return fallback }
-func maybeRunAsWindowsService() (bool, error)                      { return false, nil }
-func ensurePermanentWindowsService(_, _ string) error              { return errWindowsOnly }
-func uninstallWindowsService() error                               { return errWindowsOnly }
-func startWindowsService() error                                   { return errWindowsOnly }
-func stopWindowsService() error                                    { return errWindowsOnly }
-func queryWindowsServiceStatus() (string, error)                   { return "", errWindowsOnly }
+func resolveActiveConfigPath(fallback string) string  { return fallback }
+func maybeRunAsWindowsService() (bool, error)         { return false, nil }
+func ensurePermanentService(_, _ string) error        { return errServiceUnsupported }
+func uninstallService() error                         { return errServiceUnsupported }
+func startService() error                             { return errServiceUnsupported }
+func stopService() error                              { return errServiceUnsupported }
+func queryServiceStatus() (string, error)             { return "", errServiceUnsupported }

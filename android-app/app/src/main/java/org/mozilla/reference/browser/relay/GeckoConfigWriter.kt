@@ -53,7 +53,18 @@ object GeckoConfigWriter {
             "media.peerconnection.ice.no_host" to true,
             "media.peerconnection.ice.proxy_only_if_behind_proxy" to true,
 
-            // 5. Silence Gecko Background "Phone-Home" & Captive-Portal Probes
+            // 5. Enable Widevine DRM (EME), Hardware Video Decoding & Seamless OTT Autoplay
+            "media.eme.enabled" to true,
+            "media.eme.require-app-approval" to false,
+            "media.mediadrm-widevinecdm.visible" to true,
+            "media.gmp-widevinecdm.visible" to true,
+            "media.gmp-widevinecdm.enabled" to true,
+            "media.hardware-video-decoding.enabled" to true,
+            "media.navigator.mediacapabilities.enabled" to true,
+            "media.autoplay.default" to 0,
+            "media.autoplay.blocking_policy" to 0,
+
+            // 6. Silence Gecko Background "Phone-Home" & Captive-Portal Probes
             "network.captive-portal-service.enabled" to false,
             "network.connectivity-service.enabled" to false,
             "datareporting.healthreport.uploadEnabled" to false,

@@ -12,6 +12,8 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime/debug"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,7 +23,7 @@ import (
 	"gecko-relay/internal/ws"
 )
 
-const ServerVersion = "2.1.0"
+const ServerVersion = "2.2.0"
 
 // RelayHandler serves /healthz, /ws/status, and /ws/tunnel.
 type RelayHandler struct {
@@ -29,36 +31,83 @@ type RelayHandler struct {
 	psk           []byte
 	startedAt     time.Time
 	hostname      string
+	timezone      string
 	activeStreams atomic.Int64
 	exitIP        *ExitIPTracker
 	logger        *log.Logger
+	importantLog  *log.Logger
 
-	replayMu   sync.Mutex
-	seenNonces map[string]int64
+	replayMu       sync.Mutex
+	seenNonces     map[string]int64
+	authFailWindow int64
+	authFailCount  int
 }
 
-func NewRelayHandler(cfg *config.Config, logger *log.Logger) (*RelayHandler, error) {
+func NewRelayHandler(cfg *config.Config, logger *log.Logger, importantLogger ...*log.Logger) (*RelayHandler, error) {
 	psk, err := cfg.PSKBytes()
 	if err != nil {
 		return nil, err
 	}
 	host, _ := os.Hostname()
 	if host == "" {
-		host = "windows-relay"
+		host = "gecko-relay"
 	}
 	if logger == nil {
 		logger = log.Default()
 	}
+	impLog := logger
+	if len(importantLogger) > 0 && importantLogger[0] != nil {
+		impLog = importantLogger[0]
+	}
+	tz := detectServerTimezone(cfg.Timezone)
 	h := &RelayHandler{
-		cfg:        cfg,
-		psk:        psk,
-		startedAt:  time.Now(),
-		hostname:   host,
-		exitIP:     NewExitIPTracker(),
-		logger:     logger,
-		seenNonces: make(map[string]int64),
+		cfg:          cfg,
+		psk:          psk,
+		startedAt:    time.Now(),
+		hostname:     host,
+		timezone:     tz,
+		exitIP:       NewExitIPTracker(),
+		logger:       logger,
+		importantLog: impLog,
+		seenNonces:   make(map[string]int64),
 	}
 	return h, nil
+}
+
+func detectServerTimezone(configured string) string {
+	if strings.TrimSpace(configured) != "" {
+		return strings.TrimSpace(configured)
+	}
+	if envTZ := strings.TrimSpace(os.Getenv("TZ")); envTZ != "" {
+		return envTZ
+	}
+	// Try /etc/timezone or /etc/localtime symlink on Linux/Docker
+	if b, err := os.ReadFile("/etc/timezone"); err == nil {
+		if s := strings.TrimSpace(string(b)); s != "" {
+			return s
+		}
+	}
+	if link, err := os.Readlink("/etc/localtime"); err == nil {
+		if idx := strings.Index(link, "zoneinfo/"); idx != -1 {
+			return link[idx+len("zoneinfo/"):]
+		}
+	}
+	// Infer common IANA zone from local UTC offset (e.g. +05:30 -> Asia/Kolkata)
+	_, offsetSec := time.Now().Zone()
+	switch offsetSec {
+	case 5*3600 + 30*60:
+		return "Asia/Kolkata"
+	case 0:
+		return "UTC"
+	default:
+		return time.Now().Location().String()
+	}
+}
+
+func (h *RelayHandler) recoverHandlerPanic(where string) {
+	if r := recover(); r != nil {
+		h.importantLog.Printf("PANIC RECOVERED in %s: %v\n%s", where, r, string(debug.Stack()))
+	}
 }
 
 func (h *RelayHandler) Routes() http.Handler {
@@ -81,7 +130,21 @@ func (h *RelayHandler) authenticateRequest(w http.ResponseWriter, r *http.Reques
 	auth := r.Header.Get("X-Relay-Auth")
 
 	if err := crypto.VerifyUpgradeHeaders(h.psk, r.Method, r.URL.Path, ts, nonce, auth, now); err != nil {
-		h.logger.Printf("[AUTH] rejected %s from %s: %v", r.URL.Path, r.RemoteAddr, err)
+		h.replayMu.Lock()
+		if now-h.authFailWindow > 60 {
+			h.authFailWindow = now
+			h.authFailCount = 0
+		}
+		h.authFailCount++
+		count := h.authFailCount
+		h.replayMu.Unlock()
+
+		// Rate-limit normal auth failure logs (max 5/min) and escalate brute-force bursts to 180-day important log
+		if count <= 5 {
+			h.logger.Printf("[AUTH] rejected %s from %s: %v", r.URL.Path, r.RemoteAddr, err)
+		} else if count == 20 {
+			h.importantLog.Printf("[SECURITY] 20+ failed auth attempts in 60s on %s (latest from %s)", r.URL.Path, r.RemoteAddr)
+		}
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false
 	}
@@ -151,11 +214,14 @@ type statusPong struct {
 	ServerVersion string `json:"server_version"`
 	ExitIP        string `json:"exit_ip"`
 	Hostname      string `json:"hostname"`
+	Timezone      string `json:"timezone"`
+	TzOffsetMin   int    `json:"tz_offset_min"`
 	ActiveStreams int64  `json:"active_streams"`
 	UptimeSec     int64  `json:"uptime_sec"`
 }
 
 func (h *RelayHandler) handleStatusWS(w http.ResponseWriter, r *http.Request) {
+	defer h.recoverHandlerPanic("handleStatusWS")
 	if !h.authenticateRequest(w, r) {
 		return
 	}
@@ -189,12 +255,15 @@ func (h *RelayHandler) handleStatusWS(w http.ResponseWriter, r *http.Request) {
 		if err := json.Unmarshal(plain, &ping); err != nil {
 			continue
 		}
+		_, offsetSec := time.Now().Zone()
 		pong := statusPong{
 			Type:          "pong",
 			ClientTimeMs:  ping.ClientTimeMs,
 			ServerVersion: ServerVersion,
 			ExitIP:        h.exitIP.Current(),
 			Hostname:      h.hostname,
+			Timezone:      h.timezone,
+			TzOffsetMin:   -(offsetSec / 60), // JS Date.getTimezoneOffset() sign convention (UTC+05:30 -> -330)
 			ActiveStreams: h.activeStreams.Load(),
 			UptimeSec:     int64(time.Since(h.startedAt).Seconds()),
 		}
@@ -210,6 +279,7 @@ func (h *RelayHandler) handleStatusWS(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *RelayHandler) handleTunnelWS(w http.ResponseWriter, r *http.Request) {
+	defer h.recoverHandlerPanic("handleTunnelWS")
 	if !h.authenticateRequest(w, r) {
 		return
 	}
