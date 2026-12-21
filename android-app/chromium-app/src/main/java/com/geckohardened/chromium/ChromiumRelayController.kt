@@ -179,7 +179,7 @@ class ChromiumRelayController private constructor(private val appContext: Contex
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                 val isCaptive = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
-                tunnelClient.setCaptivePortalDetected(isCaptive)
+                tunnelClient.notifyCaptivePortal(isCaptive)
                 if (!isCaptive) {
                     tunnelClient.reconnectIfDisconnected()
                 }
