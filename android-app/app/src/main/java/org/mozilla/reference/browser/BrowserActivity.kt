@@ -41,6 +41,7 @@ import org.mozilla.reference.browser.browser.CrashIntegration
 import org.mozilla.reference.browser.ext.components
 import org.mozilla.reference.browser.relay.DiagnosticsDialog
 import org.mozilla.reference.browser.relay.RelayController
+import org.mozilla.reference.browser.relay.RelayDebugLog
 import org.mozilla.reference.browser.relay.TunnelSettingsDialog
 
 /** Activity that holds the [BrowserFragment] and live Encrypted Relay status header. */
