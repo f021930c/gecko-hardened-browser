@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.3.0` In-Place Android Updates (permanent signing key) & Premium DRM Video
+## 1. Current Milestone: `v2.3.1` One-Tap Copy Audit & Live DRM/Video/HTTP Debug Console
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,8 @@
 | **Hardened Firefox Reference Browser** | `android-app/app/` | Done | Mozilla Reference Browser (`MPL-2.0`, AC `164.0`) + `RelayForegroundService` Wi-Fi keepalive + Widevine EME DRM + address-bar search + high-contrast dark dialogs |
 | **AI Progressive-Disclosure Docs** | `AGENTS.md`, `CLAUDE.md`, `.agents/skills/*` | Done | Hierarchical rules + zero-token on-demand skills (`build-and-verify`, `leak-audit`) |
 
-## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.3.0`)
+## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.3.1`)
+- **One-Tap Copy Audit & Live Debug Console (`v2.3.1`):** Added `RelayDebugLog` ring buffer + `proxy-guard` live capture of EME/Widevine (`requestMediaKeySystemAccess`, `getStatusForPolicy`, `encrypted`), `<video>` errors/stalls/playing, HTTP `>=400`/network errors, uncaught JS errors, and tunnel blocks, surfaced in `DiagnosticsDialog` with selectable text, **Copy Audit**, **Copy Errors**, **Copy Full Log**, **Clear Log**, and Shaka Player + Bitmovin test tabs.
 - **In-Place APK Updates (`v2.3.0`):** CI previously ran `keytool -genkeypair` every build (new signature each release → Android refused updates). Now a permanent PKCS12 key (secrets `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`, alias `geckohardened`, backup `~/.geckohardened-signing/`) signs every APK; CI fails if secrets are missing. Users uninstall once when moving from ≤v2.2.1 to v2.3.0, never again.
 - **Premium DRM (`v2.3.0`):** Added CBCS, HDCP policy check, encrypted HEVC/AV1/VP9, MediaCodec prefs + `MediaDrmProbe` (Audit dialog). Open issue: JioHotstar Disney/Universal titles (Loki, Minions, Migration) buffered on v2.2.x while local shows played — awaiting user's Audit DRM report from v2.3.0 to confirm Widevine L1/HDCP and whether studio titles play now.
 - **Seamless Windows Upgrader & Android Settings/Add-ons Layout Fix (`v2.2.1`):** Fixed Windows `s.UpdateConfig` `ERROR_INVALID_PARAMETER` by reading `s.Config()` + passing `SERVICE_WIN32_OWN_PROCESS` + Toolhelp32 termination of old `gecko-relay*.exe` processes + atomic `.old` rename fallback (`service_windows.go`); moved `BrowserActivity` tunnel header/overlay into dedicated `activity_browser.xml` so `SettingsActivity`, `AddonsActivity`, and `SyncedTabsActivity` (`activity_main.xml`) never display `failClosedOverlay`.
@@ -24,4 +25,4 @@
 
 ## 3. GitHub Repository & Automated Releases
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.3.0` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.3.1` / `latest`).

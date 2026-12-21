@@ -85,6 +85,13 @@ class RelayController private constructor(private val appContext: Context) {
                                     proxyGuardReady.complete(Unit)
                                     pushCurrentTimezonePolicy()
                                 }
+                                "debug_event" -> {
+                                    RelayDebugLog.record(
+                                        category = obj.optString("category", "DBG"),
+                                        message = obj.optString("message", ""),
+                                        isError = obj.optBoolean("is_error", false),
+                                    )
+                                }
                             }
                         }
 

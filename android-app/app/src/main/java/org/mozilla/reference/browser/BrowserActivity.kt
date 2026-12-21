@@ -177,6 +177,11 @@ open class BrowserActivity : AppCompatActivity() {
                     }
 
                     is TunnelState.Blocked -> {
+                        RelayDebugLog.record(
+                            "TUNNEL",
+                            "Blocked${state.httpCode?.let { " HTTP $it" } ?: ""}: ${state.reason}",
+                            isError = true,
+                        )
                         statusDot.setBackgroundColor(Color.parseColor("#EF4444"))
                         statusText.text =
                             state.httpCode?.let { "Blocked (HTTP $it)" } ?: "Reconnecting (Fail-Closed)…"

@@ -27,6 +27,30 @@ function isForbiddenLocalHost(hostname) {
   return false;
 }
 
+function shortUrl(raw) {
+  try {
+    const u = new URL(raw);
+    const p = u.pathname.length > 72 ? u.pathname.slice(0, 72) + "..." : u.pathname;
+    return `${u.origin}${p}`;
+  } catch (_e) {
+    return String(raw || "").slice(0, 120);
+  }
+}
+
+let nativePort = null;
+
+function emitDebug(category, message, isError) {
+  if (!nativePort) return;
+  try {
+    nativePort.postMessage({
+      type: "debug_event",
+      category: String(category || "DBG"),
+      message: String(message || "").slice(0, 360),
+      is_error: Boolean(isError)
+    });
+  } catch (_e) {}
+}
+
 // 1. Block web content from scanning localhost or local LAN ports.
 browser.webRequest.onBeforeRequest.addListener(
   (details) => {
@@ -39,6 +63,7 @@ browser.webRequest.onBeforeRequest.addListener(
           url.protocol === "wss:") &&
         isForbiddenLocalHost(url.hostname)
       ) {
+        emitDebug("SSRF", `Blocked ${url.hostname}`, true);
         return { cancel: true };
       }
     } catch (_e) {
@@ -49,6 +74,35 @@ browser.webRequest.onBeforeRequest.addListener(
   { urls: ["<all_urls>"] },
   ["blocking"]
 );
+
+// 1b. Capture HTTP 4xx/5xx and network failures (especially manifest, segment, and DRM license errors)
+if (browser.webRequest && browser.webRequest.onErrorOccurred) {
+  browser.webRequest.onErrorOccurred.addListener(
+    (details) => {
+      if (!details || !details.url || details.url.startsWith("moz-extension://")) return;
+      emitDebug(
+        "HTTP",
+        `ERR ${details.error} (${details.type}) ${shortUrl(details.url)}`,
+        true
+      );
+    },
+    { urls: ["http://*/*", "https://*/*"] }
+  );
+}
+
+if (browser.webRequest && browser.webRequest.onCompleted) {
+  browser.webRequest.onCompleted.addListener(
+    (details) => {
+      if (!details || !details.url || details.statusCode < 400) return;
+      emitDebug(
+        "HTTP",
+        `${details.statusCode} (${details.type}) ${shortUrl(details.url)}`,
+        true
+      );
+    },
+    { urls: ["http://*/*", "https://*/*"] }
+  );
+}
 
 // 2. Dynamic Exit-Timezone Sync at document_start so OTT streaming apps (e.g. JioHotstar)
 // see browser Date / Intl timezone matching the exit relay region (e.g. Asia/Kolkata).
@@ -126,16 +180,172 @@ async function applyTimezonePolicy(msg) {
   }
 }
 
-// 3. Connect to Kotlin RelayController via GeckoView native messaging
+// 3. Lightweight page-level DRM (EME), <video>, and JS error observer for Debug & Copy Errors
+let registeredDebugScript = null;
+
+function buildDebugObserverContentScript() {
+  const pagePayload = `(function() {
+    if (window.__geckoDbgInstalled) return;
+    window.__geckoDbgInstalled = true;
+    const host = (location && location.hostname) || "";
+    const send = function(cat, msg, isErr) {
+      try {
+        window.postMessage({ __geckoDbg: true, cat: cat, msg: host + ": " + msg, isErr: !!isErr }, "*");
+      } catch (_) {}
+    };
+
+    // Capture uncaught page & promise errors
+    window.addEventListener("error", function(ev) {
+      if (ev && ev.message) {
+        send("JS", ev.message + (ev.filename ? " @" + ev.filename.split("/").pop() + ":" + ev.lineno : ""), true);
+      }
+    }, true);
+    window.addEventListener("unhandledrejection", function(ev) {
+      const r = ev && ev.reason;
+      send("JS", "UnhandledRejection: " + (r && r.message ? r.message : String(r)), true);
+    });
+
+    // Observe EME / Widevine requestMediaKeySystemAccess & getStatusForPolicy
+    if (navigator && typeof navigator.requestMediaKeySystemAccess === "function") {
+      const origRMKSA = navigator.requestMediaKeySystemAccess.bind(navigator);
+      navigator.requestMediaKeySystemAccess = function(keySystem, configs) {
+        let summary = keySystem;
+        try {
+          const c0 = configs && configs[0];
+          const vc = c0 && c0.videoCapabilities ? c0.videoCapabilities.map(function(v) {
+            return (v.contentType || "") + (v.robustness ? "[" + v.robustness + "]" : "");
+          }).slice(0, 3).join(", ") : "";
+          if (vc) summary += " (" + vc + ")";
+        } catch (_) {}
+        return origRMKSA(keySystem, configs).then(function(access) {
+          send("DRM", "RMKSA OK: " + summary, false);
+          try {
+            const origCreate = access.createMediaKeys.bind(access);
+            access.createMediaKeys = function() {
+              return origCreate().then(function(mk) {
+                if (mk && typeof mk.getStatusForPolicy === "function") {
+                  const origPol = mk.getStatusForPolicy.bind(mk);
+                  mk.getStatusForPolicy = function(policy) {
+                    return origPol(policy).then(function(st) {
+                      send("DRM", "getStatusForPolicy(" + JSON.stringify(policy || {}) + ") => " + st, st !== "usable");
+                      return st;
+                    }, function(e) {
+                      send("DRM", "getStatusForPolicy ERR: " + (e && e.name) + " " + (e && e.message), true);
+                      throw e;
+                    });
+                  };
+                }
+                return mk;
+              }, function(e) {
+                send("DRM", "createMediaKeys ERR: " + (e && e.name) + " " + (e && e.message), true);
+                throw e;
+              });
+            };
+          } catch (_) {}
+          return access;
+        }, function(err) {
+          send("DRM", "RMKSA FAIL: " + summary + " -> " + (err && err.name) + ": " + (err && err.message), true);
+          throw err;
+        });
+      };
+    }
+
+    // Observe <video> / <audio> errors, encrypted events, stalls, and playback start
+    let lastWaitLog = 0;
+    const mediaErrNames = { 1: "ABORTED", 2: "NETWORK", 3: "DECODE", 4: "SRC_NOT_SUPPORTED" };
+    document.addEventListener("error", function(ev) {
+      const el = ev && ev.target;
+      if (el && (el.tagName === "VIDEO" || el.tagName === "AUDIO") && el.error) {
+        const code = el.error.code;
+        send("VIDEO", "ERROR " + code + " (" + (mediaErrNames[code] || "?") + "): " + (el.error.message || "") +
+          " t=" + Number(el.currentTime || 0).toFixed(2) + "s rs=" + el.readyState + " ns=" + el.networkState, true);
+      }
+    }, true);
+    document.addEventListener("encrypted", function(ev) {
+      send("DRM", "encrypted event initDataType=" + (ev && ev.initDataType) + " bytes=" + (ev && ev.initData ? ev.initData.byteLength : 0), false);
+    }, true);
+    document.addEventListener("playing", function(ev) {
+      const el = ev && ev.target;
+      if (el && el.tagName === "VIDEO") {
+        send("VIDEO", "playing " + el.videoWidth + "x" + el.videoHeight + " t=" + Number(el.currentTime || 0).toFixed(2) + "s", false);
+      }
+    }, true);
+    document.addEventListener("stalled", function(ev) {
+      const el = ev && ev.target;
+      const now = Date.now();
+      if (el && el.tagName === "VIDEO" && now - lastWaitLog > 2000) {
+        lastWaitLog = now;
+        send("VIDEO", "stalled t=" + Number(el.currentTime || 0).toFixed(2) + "s rs=" + el.readyState + " ns=" + el.networkState, true);
+      }
+    }, true);
+    document.addEventListener("waiting", function(ev) {
+      const el = ev && ev.target;
+      const now = Date.now();
+      if (el && el.tagName === "VIDEO" && now - lastWaitLog > 2000) {
+        lastWaitLog = now;
+        send("VIDEO", "waiting/buffering t=" + Number(el.currentTime || 0).toFixed(2) + "s rs=" + el.readyState + " ns=" + el.networkState, false);
+      }
+    }, true);
+  })();`;
+
+  return `(function() {
+    try {
+      window.addEventListener("message", function(ev) {
+        if (ev && ev.source === window && ev.data && ev.data.__geckoDbg === true) {
+          try {
+            browser.runtime.sendMessage({
+              type: "page_debug_event",
+              category: ev.data.cat,
+              message: ev.data.msg,
+              is_error: ev.data.isErr
+            });
+          } catch (_) {}
+        }
+      });
+      const s = document.createElement("script");
+      s.textContent = ${JSON.stringify(pagePayload)};
+      (document.documentElement || document.head || document).prepend(s);
+      s.remove();
+    } catch (_e) {}
+  })();`;
+}
+
+async function ensureDebugObserverRegistered() {
+  if (registeredDebugScript || !browser.contentScripts || !browser.contentScripts.register) return;
+  try {
+    registeredDebugScript = await browser.contentScripts.register({
+      matches: ["http://*/*", "https://*/*"],
+      runAt: "document_start",
+      allFrames: true,
+      js: [{ code: buildDebugObserverContentScript() }]
+    });
+  } catch (_e) {}
+}
+
+if (browser.runtime && browser.runtime.onMessage) {
+  browser.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === "page_debug_event") {
+      emitDebug(msg.category, msg.message, msg.is_error);
+    }
+  });
+}
+
+// 4. Connect to Kotlin RelayController via GeckoView native messaging
 function connectNativePort() {
   try {
     const port = browser.runtime.connectNative("proxy_config");
+    nativePort = port;
     port.onMessage.addListener((msg) => {
       if (msg && msg.type === "timezone_sync") {
         applyTimezonePolicy(msg);
       }
     });
+    port.onDisconnect.addListener(() => {
+      if (nativePort === port) nativePort = null;
+      setTimeout(connectNativePort, 1000);
+    });
     port.postMessage({ type: "proxy_guard_ready" });
+    ensureDebugObserverRegistered();
   } catch (_e) {
     setTimeout(connectNativePort, 500);
   }

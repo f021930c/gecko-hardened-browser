@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.0
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.1
 
   build-android:
     name: Build Hardened Firefox Browser (.apk)
@@ -174,23 +174,22 @@ jobs:
             GeckoHardened-android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.3.0 / Latest)
+      - name: Publish Release (v2.3.1 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.3.0"
+            TAG_NAME="v2.3.1"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.3.0 — In-Place Android Updates & Premium DRM Video
+          ## GeckoHardened v2.3.1 — One-Tap Copy Audit & Live DRM/Video/HTTP Debug Console
 
-          ### What's New in v2.3.0
-          - **Android updates install over the old app:** APKs are now signed with one permanent release key. **Uninstall once** to move off the old throwaway-key builds; every release after v2.3.0 installs as a normal update (tabs, settings, and tunnel config kept).
-          - **Premium studio video (Disney/Marvel/Universal):** Turned on CBCS encryption scheme, HDCP policy checks, encrypted HEVC/AV1/VP9, and the Android MediaCodec hardware path for Widevine.
-          - **DRM diagnostics:** The Audit dialog now shows the Widevine security level (L1/L3), HDCP level, and secure hardware decoders, plus a Bitmovin DRM playback test tab.
-          - Includes all v2.2.1 fixes (seamless Windows service upgrader, Settings/Add-ons overlay fix).
+          ### What's New in v2.3.1
+          - **In-Place Android Update:** Signed with the permanent release key — installs directly over `v2.3.0` without uninstalling (keeps all tabs, settings, and tunnel config).
+          - **One-Tap Copy in Audit:** Audit text is now scrollable and selectable, with direct **Copy Audit** and **Copy Audit + Errors** buttons.
+          - **Live DRM, Video, HTTP & JS Debug Console:** Automatically captures `requestMediaKeySystemAccess`, `getStatusForPolicy` (HDCP), `<video>` errors/stalls/playing events, HTTP 4xx/5xx/network failures, uncaught JS errors, and tunnel blocks into **Audit → Debug & Errors**, with **Copy Errors**, **Copy Full Log**, **Errors Only** filter, **Clear Log**, and a **Shaka Player Widevine Demo** test tab.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
