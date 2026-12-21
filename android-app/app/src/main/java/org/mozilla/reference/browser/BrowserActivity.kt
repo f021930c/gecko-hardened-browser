@@ -46,7 +46,6 @@ import org.mozilla.reference.browser.relay.TunnelSettingsDialog
 /** Activity that holds the [BrowserFragment] and live Encrypted Relay status header. */
 open class BrowserActivity : AppCompatActivity() {
     private lateinit var crashIntegration: CrashIntegration
-    private var hasEverConnected = false
 
     private val sessionId: String?
         get() = SafeIntent(intent).getStringExtra(EXTRA_SESSION_ID)
@@ -58,7 +57,7 @@ open class BrowserActivity : AppCompatActivity() {
     open fun createBrowserFragment(sessionId: String?): Fragment = BrowserFragment.create(sessionId)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setContentView(R.layout.activity_main)
+        setContentView(R.layout.activity_browser)
         super.onCreate(savedInstanceState)
 
         val barBg = Color.parseColor("#101726")
@@ -137,7 +136,7 @@ open class BrowserActivity : AppCompatActivity() {
             relay.tunnelClient.state.collectLatest { state ->
                 when (state) {
                     is TunnelState.Unconfigured -> {
-                        hasEverConnected = false
+                        relay.hasEverConnected = false
                         statusDot.setBackgroundColor(Color.parseColor("#EF4444"))
                         statusText.text = "Unconfigured — Tap to set Tunnel URL"
                         captiveBanner.visibility = View.GONE
@@ -153,16 +152,18 @@ open class BrowserActivity : AppCompatActivity() {
                         captiveBanner.visibility = View.GONE
                         // Do not cover an already-open tab/video during brief background->foreground heartbeats;
                         // LoopbackSocks5Server still blocks new sockets fail-closed underneath.
-                        if (!hasEverConnected) {
+                        if (!relay.hasEverConnected) {
                             overlay.visibility = View.VISIBLE
                             overlayTitle.text = "Connecting to Encrypted Relay…"
                             overlaySubtitle.text =
                                 "Establishing WSS + inner AES-256-GCM tunnel with ${state.serverUrl}"
+                        } else {
+                            overlay.visibility = View.GONE
                         }
                     }
 
                     is TunnelState.Connected -> {
-                        hasEverConnected = true
+                        relay.hasEverConnected = true
                         statusDot.setBackgroundColor(Color.parseColor("#22C55E"))
                         statusText.text = "Connected • ${state.rttMs} ms • Exit ${state.exitIp}"
                         captiveBanner.visibility = View.GONE
@@ -183,10 +184,12 @@ open class BrowserActivity : AppCompatActivity() {
                             if (state.isCaptivePortal) View.VISIBLE else View.GONE
                         // Show blocking overlay only on fatal HTTP auth/gateway errors, captive portals,
                         // or if never connected yet — never interrupt an active page on transient mobile handoffs.
-                        if (!hasEverConnected || state.httpCode != null || state.isCaptivePortal) {
+                        if (!relay.hasEverConnected || state.httpCode != null || state.isCaptivePortal) {
                             overlay.visibility = View.VISIBLE
                             overlayTitle.text = "Tunnel Blocked (Fail-Closed)"
                             overlaySubtitle.text = state.reason
+                        } else {
+                            overlay.visibility = View.GONE
                         }
                     }
                 }

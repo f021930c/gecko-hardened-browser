@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0B101B"
+    android:orientation="vertical">
+
+    <!-- Top Encrypted Relay Live Status Header -->
+    <LinearLayout
+        android:id="@+id/topTunnelHeader"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:background="#101726"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp">
+
+        <LinearLayout
+            android:id="@+id/statusPill"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_status_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp">
+
+            <View
+                android:id="@+id/statusDot"
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:background="#EF4444" />
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Connecting to Encrypted Relay…"
+                android:textColor="#E2E8F0"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnAudit"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginStart="2dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="Audit"
+            android:textAllCaps="false"
+            android:textColor="#93C5FD"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnTunnel"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="Tunnel"
+            android:textAllCaps="false"
+            android:textColor="#38BDF8"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Wi-Fi Captive Portal Fail-Closed Warning Banner -->
+    <LinearLayout
+        android:id="@+id/captivePortalBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#78350F"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Wi-Fi Captive Portal blocking tunnel (Fail-Closed)"
+            android:textColor="#FEF3C7"
+            android:textSize="11.5sp" />
+
+        <Button
+            android:id="@+id/btnWifiLogin"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:text="Wi-Fi Settings"
+            android:textAllCaps="false"
+            android:textColor="#FDE68A"
+            android:textSize="11.5sp" />
+    </LinearLayout>
+
+    <!-- Mozilla Reference Browser Container + Fail-Closed Lock Overlay -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <LinearLayout
+            android:id="@+id/failClosedOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#F20B101B"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/overlayTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="Encrypted Tunnel Disconnected (Fail-Closed)"
+                android:textColor="#F8FAFC"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/overlaySubtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="All Firefox tabs, DNS lookups, and downloads are locked until your Pangolin or Cloudflare Zero Trust tunnel connects to gecko-relay on your server."
+                android:textColor="#94A3B8"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnConfigureOverlay"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="Configure Tunnel URL &amp; PSK"
+                android:textAllCaps="false" />
+        </LinearLayout>
+    </FrameLayout>
+
+</LinearLayout>

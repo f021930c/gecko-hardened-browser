@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.2.0` OTT DRM Video, Background Keepalive, Linux & Docker Relay
+## 1. Current Milestone: `v2.2.1` Seamless Windows Upgrader, Android Settings/Add-ons Fix, OTT DRM & Multi-OS Relay
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,8 @@
 | **Hardened Firefox Reference Browser** | `android-app/app/` | Done | Mozilla Reference Browser (`MPL-2.0`, AC `164.0`) + `RelayForegroundService` Wi-Fi keepalive + Widevine EME DRM + address-bar search + high-contrast dark dialogs |
 | **AI Progressive-Disclosure Docs** | `AGENTS.md`, `CLAUDE.md`, `.agents/skills/*` | Done | Hierarchical rules + zero-token on-demand skills (`build-and-verify`, `leak-audit`) |
 
-## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.2.0`)
+## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.2.1`)
+- **Seamless Windows Upgrader & Android Settings/Add-ons Layout Fix (`v2.2.1`):** Fixed Windows `s.UpdateConfig` `ERROR_INVALID_PARAMETER` by reading `s.Config()` + passing `SERVICE_WIN32_OWN_PROCESS` + Toolhelp32 termination of old `gecko-relay*.exe` processes + atomic `.old` rename fallback (`service_windows.go`); moved `BrowserActivity` tunnel header/overlay into dedicated `activity_browser.xml` so `SettingsActivity`, `AddonsActivity`, and `SyncedTabsActivity` (`activity_main.xml`) never display `failClosedOverlay`.
 - **OTT Series & Movies Playback (`v2.2.0`):** Enabled Widevine EME DRM (`media.eme.enabled: true`, `media.mediadrm-widevinecdm.visible: true`, `SitePermissionsRules.mediaKeySystemAccess = ALLOWED`), seamless autoplay, OTT-friendly tracking protection (`CRYPTOMINING` + `FINGERPRINTING`), fullscreen header auto-hide, and automatic exit-server timezone sync (`proxy-guard` `document_start` aligning `Intl.DateTimeFormat` & `Date.getTimezoneOffset` to the relay host).
 - **Android Background Keepalive & Zero Auto-Refresh (`v2.2.0`):** Added `RelayForegroundService` (`dataSync` + `WIFI_MODE_FULL_LOW_LATENCY`) so switching apps on Android 15/16 never freezes the WSS socket, and removed `sessionUseCases.reload` on reconnect so active tabs/videos never refresh.
 - **Address-Bar Search & Dark-Mode Dialogs (`v2.2.0`):** Dispatched `SearchAction.RefreshSearchEnginesAction` on startup and tunnel connect, added direct Google search fallback in `ToolbarIntegration.kt`, and styled `TunnelSettingsDialog` / `DiagnosticsDialog` with explicit `#111827` / `#FFFFFF` high-contrast dark surfaces.
@@ -21,4 +22,4 @@
 
 ## 3. GitHub Repository & Automated Releases
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.2.0` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.2.1` / `latest`).

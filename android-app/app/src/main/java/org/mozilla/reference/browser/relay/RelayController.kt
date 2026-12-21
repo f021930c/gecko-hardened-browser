@@ -32,6 +32,9 @@ class RelayController private constructor(private val appContext: Context) {
     val proxyGuardReady = CompletableDeferred<Unit>()
 
     @Volatile
+    var hasEverConnected: Boolean = false
+
+    @Volatile
     private var yamlConfigPath: String? = null
 
     @Volatile

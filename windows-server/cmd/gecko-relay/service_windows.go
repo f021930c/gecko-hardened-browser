@@ -4,16 +4,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+	"unsafe"
 
 	"gecko-relay/internal/config"
+	"gecko-relay/internal/server"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
@@ -54,7 +56,7 @@ func (s *relayWinService) Execute(_ []string, r <-chan svc.ChangeRequest, change
 		return false, 1
 	}
 	defer logMgr.Close()
-	logMgr.ImportantLog.Printf("GeckoRelayService starting in background")
+	logMgr.ImportantLog.Printf("GeckoRelayService v%s starting in background", server.ServerVersion)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -125,14 +127,89 @@ func relaunchElevated(sourceCfgPath string) error {
 	return windows.ShellExecute(0, verbPtr, exePtr, argPtr, cwdPtr, windows.SW_SHOWNORMAL)
 }
 
-// ensurePermanentWindowsService auto-elevates via UAC if needed, copies gecko-relay.exe
-// and config.json into C:\ProgramData\GeckoRelay\, registers GeckoRelayService for
-// Automatic Boot Startup + Always-Restart recovery, and starts it immediately in the background.
+// terminateOtherRelayProcesses finds and terminates every running old gecko-relay*.exe
+// process (foreground windows, hung services, or renamed browser downloads like
+// "gecko-relay-windows-x64 (1).exe") except our own PID, waiting for OS handles & port 8787 to close.
+func terminateOtherRelayProcesses(currentExe string) int {
+	selfPID := uint32(os.Getpid())
+	currentBase := strings.ToLower(filepath.Base(currentExe))
+
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return 0
+	}
+	defer windows.CloseHandle(snap)
+
+	var entry windows.ProcessEntry32
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	if err := windows.Process32First(snap, &entry); err != nil {
+		return 0
+	}
+
+	killed := 0
+	for {
+		pid := entry.ProcessID
+		exeName := strings.ToLower(windows.UTF16ToString(entry.ExeFile[:]))
+		if pid != 0 && pid != selfPID {
+			if strings.HasPrefix(exeName, "gecko-relay") || (currentBase != "" && exeName == currentBase) {
+				h, oErr := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, pid)
+				if oErr == nil {
+					_ = windows.TerminateProcess(h, 0)
+					_, _ = windows.WaitForSingleObject(h, 4000)
+					_ = windows.CloseHandle(h)
+					killed++
+				}
+			}
+		}
+		if err := windows.Process32Next(snap, &entry); err != nil {
+			break
+		}
+	}
+	return killed
+}
+
+// installBinaryWithRetry atomically replaces C:\ProgramData\GeckoRelay\gecko-relay.exe,
+// renaming any lingering locked old binary to .old so upgrades never fail with "Access is denied".
+func installBinaryWithRetry(srcExe, dstExe string) error {
+	oldBackup := dstExe + ".old"
+	_ = os.Remove(oldBackup)
+
+	if strings.EqualFold(srcExe, dstExe) {
+		return nil
+	}
+
+	var lastErr error
+	for attempt := 0; attempt < 12; attempt++ {
+		if err := copyFile(srcExe, dstExe); err == nil {
+			_ = os.Remove(oldBackup)
+			return nil
+		} else {
+			lastErr = err
+		}
+		// Rename locked existing binary out of the way if Windows still holds an image section
+		_ = os.Remove(oldBackup)
+		if rErr := os.Rename(dstExe, oldBackup); rErr == nil {
+			if err := copyFile(srcExe, dstExe); err == nil {
+				_ = os.Remove(oldBackup)
+				return nil
+			} else {
+				lastErr = err
+			}
+		}
+		// Re-sweep any auto-respawned old process before retrying
+		terminateOtherRelayProcesses(srcExe)
+		time.Sleep(300 * time.Millisecond)
+	}
+	return fmt.Errorf("install binary to %s: %w", dstExe, lastErr)
+}
+
+// ensurePermanentService stops & cleans up any older service/console instances, installs the
+// new gecko-relay.exe binary, updates or recreates GeckoRelayService with valid Win32 parameters,
+// and starts the new version immediately in the background.
 func ensurePermanentService(localCfgPath, migratedSourceCfg string) error {
 	if !isProcessElevated() {
-		fmt.Println("Requesting Windows Administrator permission to install & start GeckoRelayService...")
-		srcCfg := localCfgPath
-		if err := relaunchElevated(srcCfg); err != nil {
+		fmt.Println("Requesting Windows Administrator permission to install/upgrade GeckoRelayService...")
+		if err := relaunchElevated(localCfgPath); err != nil {
 			return fmt.Errorf("UAC elevation declined or failed: %w", err)
 		}
 		return nil
@@ -147,10 +224,9 @@ func ensurePermanentService(localCfgPath, migratedSourceCfg string) error {
 	targetCfg := filepath.Join(targetDir, "config.json")
 
 	// Preserve existing C:\ProgramData\GeckoRelay\config.json, OR migrate user's existing
-	// Downloads\config.json so their Relay PSK stays unchanged!
+	// Downloads\config.json so their Relay PSK stays unchanged across updates.
 	if _, err := os.Stat(targetCfg); os.IsNotExist(err) {
-		candidates := []string{migratedSourceCfg, localCfgPath}
-		for _, candidate := range candidates {
+		for _, candidate := range []string{migratedSourceCfg, localCfgPath} {
 			if candidate == "" {
 				continue
 			}
@@ -175,69 +251,113 @@ func ensurePermanentService(localCfgPath, migratedSourceCfg string) error {
 	}
 	defer m.Disconnect()
 
-	// If service already exists, stop it briefly so we can update gecko-relay.exe cleanly
+	// Step 1: Disable crash-recovery & gracefully stop any previous GeckoRelayService
+	upgradedExisting := false
 	if existing, oErr := m.OpenService(ServiceName); oErr == nil {
+		upgradedExisting = true
+		_ = existing.SetRecoveryActions(nil, 0)
+		_ = existing.SetRecoveryActionsOnNonCrashFailures(false)
+
 		st, qErr := existing.Query()
 		if qErr == nil && st.State != svc.Stopped {
-			fmt.Println("Stopping previous GeckoRelayService instance for update...")
+			fmt.Println("Stopping older GeckoRelayService version...")
 			_, _ = existing.Control(svc.Stop)
-			deadline := time.Now().Add(8 * time.Second)
+			deadline := time.Now().Add(6 * time.Second)
 			for time.Now().Before(deadline) {
 				st, qErr = existing.Query()
 				if qErr != nil || st.State == svc.Stopped {
 					break
 				}
-				time.Sleep(250 * time.Millisecond)
+				time.Sleep(200 * time.Millisecond)
 			}
 		}
 		existing.Close()
 	}
 
-	// Copy current executable into C:\ProgramData\GeckoRelay\gecko-relay.exe
+	// Step 2: Terminate any lingering old service or foreground gecko-relay*.exe processes holding port 8787
 	currentExe, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	currentExe, _ = filepath.Abs(currentExe)
-
-	// If an old foreground console window is still holding 127.0.0.1:8787, terminate other instances
-	// (excluding our own installer PID) so the 24/7 background service binds port 8787 cleanly.
-	myPIDFilter := fmt.Sprintf("PID ne %d", os.Getpid())
-	_ = exec.Command("taskkill", "/F", "/FI", myPIDFilter, "/IM", filepath.Base(currentExe)).Run()
-	_ = exec.Command("taskkill", "/F", "/FI", myPIDFilter, "/IM", "gecko-relay-windows-x64.exe").Run()
-	_ = exec.Command("taskkill", "/F", "/FI", myPIDFilter, "/IM", "gecko-relay.exe").Run()
-	time.Sleep(300 * time.Millisecond)
-
-	if !strings.EqualFold(currentExe, targetExe) {
-		if err := copyFile(currentExe, targetExe); err != nil {
-			return fmt.Errorf("install binary to %s: %w", targetExe, err)
-		}
+	if killed := terminateOtherRelayProcesses(currentExe); killed > 0 {
+		fmt.Printf("Closed %d older running gecko-relay process(es).\n", killed)
+		time.Sleep(250 * time.Millisecond)
 	}
 
-	svcConfig := mgr.Config{
-		DisplayName:      ServiceDisplayName,
-		Description:      ServiceDescription,
+	// Step 3: Replace C:\ProgramData\GeckoRelay\gecko-relay.exe with this new executable
+	if err := installBinaryWithRetry(currentExe, targetExe); err != nil {
+		return err
+	}
+
+	// Step 4: Configure or cleanly recreate GeckoRelayService (always passing valid ServiceType + BinaryPathName!)
+	quotedBinaryPath := fmt.Sprintf(`"%s" -config "%s"`, targetExe, targetCfg)
+	desiredCfg := mgr.Config{
+		ServiceType:      windows.SERVICE_WIN32_OWN_PROCESS,
 		StartType:        mgr.StartAutomatic,
 		ErrorControl:     mgr.ErrorNormal,
+		BinaryPathName:   quotedBinaryPath,
+		DisplayName:      ServiceDisplayName,
+		Description:      ServiceDescription,
 		DelayedAutoStart: false,
 	}
 
-	s, err := m.OpenService(ServiceName)
-	if err != nil {
-		s, err = m.CreateService(ServiceName, targetExe, svcConfig, "-config", targetCfg)
-		if err != nil {
-			return fmt.Errorf("create service: %w", err)
+	var s *mgr.Service
+	s, err = m.OpenService(ServiceName)
+	if err == nil {
+		// Read existing SCM config first so all Windows fields remain valid, then overlay our target settings
+		updCfg, cErr := s.Config()
+		if cErr != nil {
+			updCfg = desiredCfg
+		} else {
+			if updCfg.ServiceType == 0 {
+				updCfg.ServiceType = windows.SERVICE_WIN32_OWN_PROCESS
+			}
+			updCfg.StartType = mgr.StartAutomatic
+			updCfg.ErrorControl = mgr.ErrorNormal
+			updCfg.BinaryPathName = quotedBinaryPath
+			updCfg.DisplayName = ServiceDisplayName
+			updCfg.Description = ServiceDescription
+			updCfg.DelayedAutoStart = false
+		}
+
+		if uErr := s.UpdateConfig(updCfg); uErr != nil {
+			// Fallback: completely uninstall the broken old service record and register a fresh one
+			fmt.Printf("Recreating service cleanly after config update warning (%v)...\n", uErr)
+			_ = s.Delete()
+			s.Close()
+			s = nil
+
+			for i := 0; i < 15; i++ {
+				probe, pErr := m.OpenService(ServiceName)
+				if pErr != nil {
+					break
+				}
+				probe.Close()
+				time.Sleep(250 * time.Millisecond)
+			}
+
+			s, err = m.CreateService(ServiceName, targetExe, desiredCfg, "-config", targetCfg)
+			if err != nil {
+				return fmt.Errorf("recreate service: %w", err)
+			}
 		}
 	} else {
-		// Update existing service binary path & automatic start config
-		if uErr := s.UpdateConfig(svcConfig); uErr != nil {
-			s.Close()
-			return fmt.Errorf("update service config: %w", uErr)
+		// If a prior manual delete left SCM in MARKED_FOR_DELETE, wait briefly and create cleanly
+		for attempt := 0; attempt < 12; attempt++ {
+			s, err = m.CreateService(ServiceName, targetExe, desiredCfg, "-config", targetCfg)
+			if err == nil || !errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
+				break
+			}
+			time.Sleep(350 * time.Millisecond)
+		}
+		if err != nil {
+			return fmt.Errorf("create service: %w", err)
 		}
 	}
 	defer s.Close()
 
-	// Always-restart recovery on both crashes and non-zero exits (2s, 5s, 10s forever)
+	// Step 5: Re-arm 24/7 Always-Restart recovery on crashes & non-zero exits (2s, 5s, 10s)
 	_ = s.SetRecoveryActions([]mgr.RecoveryAction{
 		{Type: mgr.ServiceRestart, Delay: 2 * time.Second},
 		{Type: mgr.ServiceRestart, Delay: 5 * time.Second},
@@ -246,7 +366,7 @@ func ensurePermanentService(localCfgPath, migratedSourceCfg string) error {
 	_ = s.SetRecoveryActionsOnNonCrashFailures(true)
 	_ = eventlog.InstallAsEventCreate(ServiceName, eventlog.Error|eventlog.Warning|eventlog.Info)
 
-	// Start the background service now!
+	// Step 6: Start the updated service immediately
 	st, err := s.Query()
 	if err == nil && st.State != svc.Running && st.State != svc.StartPending {
 		if err := s.Start(); err != nil {
@@ -254,11 +374,11 @@ func ensurePermanentService(localCfgPath, migratedSourceCfg string) error {
 		}
 	}
 
-	// Wait up to 5s for /healthz on local bind to confirm live background operation
-	healthURL := "http://" + cfg.ListenAddr + "/healthz"
+	// Step 7: Probe local /healthz to confirm live background operation
+	healthURL := "http://" + localLoopbackProbeAddr(cfg.ListenAddr) + "/healthz"
 	healthy := false
 	client := &http.Client{Timeout: 1 * time.Second}
-	for i := 0; i < 15; i++ {
+	for i := 0; i < 18; i++ {
 		resp, hErr := client.Get(healthURL)
 		if hErr == nil {
 			_ = resp.Body.Close()
@@ -272,10 +392,13 @@ func ensurePermanentService(localCfgPath, migratedSourceCfg string) error {
 
 	printBanner(cfg, targetCfg, created)
 	fmt.Println()
-	if healthy {
-		fmt.Println("  [SUCCESS] GeckoRelayService is RUNNING in the background!")
-	} else {
-		fmt.Println("  [STARTED] GeckoRelayService is registered and starting in the background.")
+	switch {
+	case healthy && upgradedExisting:
+		fmt.Printf("  [UPDATED & RUNNING] Old version replaced -> GeckoRelayService v%s is RUNNING!\n", server.ServerVersion)
+	case healthy:
+		fmt.Printf("  [SUCCESS] GeckoRelayService v%s is RUNNING in the background!\n", server.ServerVersion)
+	default:
+		fmt.Printf("  [STARTED] GeckoRelayService v%s is registered and starting in the background.\n", server.ServerVersion)
 	}
 	fmt.Println("  - Auto-Start on Boot : ENABLED (runs before Windows login, no window needed)")
 	fmt.Println("  - Always-Restart     : ENABLED (auto-recovers within 2s if ever stopped/crashed)")
@@ -307,22 +430,22 @@ func copyFile(src, dst string) error {
 }
 
 func uninstallService() error {
+	if !isProcessElevated() {
+		return fmt.Errorf("please run uninstall from an Administrator prompt")
+	}
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer m.Disconnect()
 
-	s, err := m.OpenService(ServiceName)
-	if err != nil {
-		return fmt.Errorf("service %s is not installed", ServiceName)
+	if s, oErr := m.OpenService(ServiceName); oErr == nil {
+		_ = s.SetRecoveryActions(nil, 0)
+		_, _ = s.Control(svc.Stop)
+		_ = s.Delete()
+		s.Close()
 	}
-	defer s.Close()
-
-	_, _ = s.Control(svc.Stop)
-	if err := s.Delete(); err != nil {
-		return err
-	}
+	terminateOtherRelayProcesses("")
 	_ = eventlog.Remove(ServiceName)
 	return nil
 }
@@ -354,6 +477,7 @@ func stopService() error {
 		return err
 	}
 	defer s.Close()
+	_ = s.SetRecoveryActions(nil, 0)
 	_, err = s.Control(svc.Stop)
 	return err
 }
