@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.6.0
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.7.0
 
   build-android:
     name: Build Hardened Fulguris Chromium Browser (.apk)
@@ -187,22 +187,22 @@ jobs:
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.6.0 / Latest)
+      - name: Publish Release (v2.7.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.6.0"
+            TAG_NAME="v2.7.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.6.0 — Fulguris Chromium Browser (Polished UI + Widevine DRM + Fail-Closed Relay)
+          ## ZeroHop v2.7.0 — Rebranded Chromium Browser, OTT Speed Dial & Multi-Tunnel Profiles
 
-          ### What's New in v2.6.0
-          - **Polished Full Browser (`fulguris/`):** Upgraded Chromium edition to **Fulguris** (`fdroid` flavor with zero Firebase/analytics) wired fail-closed to our `:relay` SOCKS5 + AEAD tunnel.
-          - **Full Chrome-Class Features:** Smooth pinch-to-zoom, tab bar & drawer, tab sessions, bookmarks, history, reader mode, built-in ad-blocker, download manager, dark mode, gestures, Widevine L1 DRM (`RESOURCE_PROTECTED_MEDIA_ID`), WebRTC/SSRF/Timezone guards, and top **Tunnel / Audit** bar.
-          - **Chromium-Only Releases:** Removed Firefox Android APKs from GitHub Releases (kept on hold in `android-app/app/`). Signed with the permanent release key (`com.geckohardened.chromium`) — installs right over `v2.5.0` in place!
+          ### What's New in v2.7.0
+          - **Rebranded to `ZeroHop`:** New app name and custom dark-shield adaptive launcher icon (`com.geckohardened.chromium`, installs directly over `v2.6.0` in place).
+          - **Clean OTT New Tab Page:** Removed default starter bookmarks and replaced the New Tab page with a sleek dark-mode Speed Dial featuring **JioHotstar**, **SonyLIV**, **FanCode**, and **ZEE5** with custom icons + search bar.
+          - **Multiple Tunnel Profiles:** Save multiple named tunnel servers (**+ Add Tunnel**, **Edit**, **Delete**, **1-tap switch**) — automatically remembers and reconnects to your last used tunnel on restart.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |

@@ -38,7 +38,42 @@ object ChromiumDialogs {
 
     fun showTunnelSettings(context: Context) {
         val relay = ChromiumRelayController.get(context)
-        val cur = relay.settingsStore.load()
+        val storeState = relay.settingsStore.loadStoreState()
+        if (storeState.profiles.isEmpty()) {
+            showProfileEditor(context, existing = null)
+            return
+        }
+
+        val darkCtx = ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
+        val active = storeState.activeProfile()
+        val items = storeState.profiles.map { p ->
+            val mark = if (p.id == active?.id) "● [Active] " else "○ "
+            val host = p.config.serverUrl.removePrefix("https://").removePrefix("http://").take(34)
+            "$mark${p.name} ($host)"
+        }.toTypedArray()
+
+        val dlg = AlertDialog.Builder(darkCtx)
+            .setTitle("ZeroHop Tunnels (Tap to Switch)")
+            .setItems(items) { _, idx ->
+                val chosen = storeState.profiles[idx]
+                relay.selectProfile(chosen.id)
+                Toast.makeText(context, "Switched to ${chosen.name}", Toast.LENGTH_SHORT).show()
+            }
+            .setPositiveButton("+ Add Tunnel") { _, _ ->
+                showProfileEditor(context, existing = null)
+            }
+            .setNeutralButton("Edit Active") { _, _ ->
+                showProfileEditor(context, existing = active)
+            }
+            .setNegativeButton("Close", null)
+            .create()
+        dlg.window?.setBackgroundDrawable(ColorDrawable(Color.parseColor("#111827")))
+        dlg.show()
+    }
+
+    private fun showProfileEditor(context: Context, existing: TunnelProfile?) {
+        val relay = ChromiumRelayController.get(context)
+        val cur = existing?.config ?: TunnelEndpointConfig("", "")
         val darkCtx = ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert)
 
         val root = LinearLayout(darkCtx).apply {
@@ -67,6 +102,7 @@ object ChromiumDialogs {
             setPadding(0, dp(darkCtx, 10), 0, dp(darkCtx, 4))
         }
 
+        val etName = makeInput("e.g. Goa Home PC / Linux VPS", existing?.name ?: "Home Server")
         val etUrl = makeInput("https://browser.example.com", cur.serverUrl)
         val etPsk = makeInput("64-hex Relay PSK", cur.relayPskHex, password = true)
         val hdrText = cur.edgeHeaders.joinToString("\n") { "${it.name}: ${it.value}" }
@@ -75,6 +111,8 @@ object ChromiumDialogs {
             isSingleLine = false
         }
 
+        root.addView(makeLabel("Tunnel Profile Name"))
+        root.addView(etName)
         root.addView(makeLabel("Tunnel HTTPS URL"))
         root.addView(etUrl)
         root.addView(makeLabel("Relay PSK (64 hex chars)"))
@@ -82,8 +120,8 @@ object ChromiumDialogs {
         root.addView(makeLabel("Edge Token Headers (optional)"))
         root.addView(etHeaders)
 
-        val dlg = AlertDialog.Builder(darkCtx)
-            .setTitle("Chromium Tunnel Settings")
+        val builder = AlertDialog.Builder(darkCtx)
+            .setTitle(if (existing == null) "Add ZeroHop Tunnel" else "Edit ${existing.name}")
             .setView(ScrollView(darkCtx).apply { addView(root) })
             .setPositiveButton("Save & Connect") { _, _ ->
                 val headers = mutableListOf<EdgeHeader>()
@@ -95,15 +133,26 @@ object ChromiumDialogs {
                         if (k.isNotEmpty() && v.isNotEmpty()) headers.add(EdgeHeader(k, v))
                     }
                 }
-                val cfg = TunnelEndpointConfig(
-                    serverUrl = etUrl.text.toString().trim(),
-                    relayPskHex = etPsk.text.toString().trim(),
-                    edgeHeaders = headers,
+                val profile = TunnelProfile(
+                    id = existing?.id ?: UUID.randomUUID().toString(),
+                    name = etName.text.toString().trim().ifBlank { "Tunnel" },
+                    config = TunnelEndpointConfig(
+                        serverUrl = etUrl.text.toString().trim(),
+                        relayPskHex = etPsk.text.toString().trim(),
+                        edgeHeaders = headers,
+                    ),
                 )
-                relay.applyNewConfig(cfg)
+                relay.upsertProfile(profile, activate = true)
             }
             .setNegativeButton("Cancel", null)
-            .create()
+
+        if (existing != null) {
+            builder.setNeutralButton("Delete") { _, _ ->
+                relay.deleteProfile(existing.id)
+                Toast.makeText(context, "Deleted ${existing.name}", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val dlg = builder.create()
         dlg.window?.setBackgroundDrawable(ColorDrawable(Color.parseColor("#111827")))
         dlg.show()
     }

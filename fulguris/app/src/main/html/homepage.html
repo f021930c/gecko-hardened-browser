@@ -1,300 +1,190 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
-    <head>
-        <meta content="en-us" http-equiv="Content-Language" />
-        <meta content="text/html; charset=utf-8" http-equiv="Content-Type" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-        <title>${TITLE}</title>
-    </head>
+<head>
+    <meta content="en-us" http-equiv="Content-Language" />
+    <meta content="text/html; charset=utf-8" http-equiv="Content-Type" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>${TITLE}</title>
     <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body {
-        background: ${backgroundColor};
-        text-align: center;
-        margin: 0px;
+            margin: 0;
+            padding: 24px 16px 40px;
+            background: #0B101B;
+            color: #F8FAFC;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
         }
-        * {
-        box-sizing: border-box;
+        .wrap { width: 100%; max-width: 460px; }
+        .brand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 22px;
         }
-        /* Style the search field */
-        form.example input[type=text] {
-        padding: 10px;
-        font-size: 17px;
-        border: 1px solid ${borderColor};
-        float: left;
-        width: 83%;
-        -moz-box-shadow: 0 0 1px ${borderColor};
-        -webkit-box-shadow: 0 0 1px ${borderColor};
-        box-shadow: 0 0 1px ${borderColor};
-        border-top-left-radius: 25px;
-        border-bottom-left-radius: 25px;
-        border-bottom-right-radius: 10px;
-        border-top-right-radius: 10px;
-        height: 45px;
+        .brand-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: #111827;
+            border: 1.5px solid #38BDF8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 20px;
+            color: #22C55E;
         }
-        /* Style the submit button */
-        form.example button {
-        position: relative;
-        width: 15%;
-        padding: 9px;
-        background: ${accent};
-        color: ${backgroundColor};
-        -webkit-tap-highlight-color: transparent;
-        overflow: hidden;
-        cursor: pointer;
-        border: 1px solid ${borderColor};
-        -moz-box-shadow: 0 0 1px ${borderColor};
-        -webkit-box-shadow: 0 0 1px ${borderColor};
-        box-shadow: 0 0 1px ${borderColor};
-        outline: none;
-        border-top-left-radius: 10px;
-        border-bottom-left-radius: 10px;
-        border-top-right-radius: 25px;
-        border-bottom-right-radius: 25px;
+        .brand-name {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: #F8FAFC;
         }
-        form.example button:after {
-        content: "";
-        background: #000000;
-        display: block;
-        position: absolute;
-        padding-top: 300%;
-        padding-left: 350%;
-        margin-left: -120px!important;
-        margin-top: -120%;
-        opacity: 0;
-        transition: 0.8s;
+        .search-form {
+            display: flex;
+            align-items: center;
+            background: #1E293B;
+            border: 1px solid #334155;
+            border-radius: 28px;
+            padding: 4px 6px 4px 16px;
+            margin-bottom: 28px;
         }
-        form.example button:active:after {
-        padding: 0;
-        margin: 0;
-        opacity: 1;
-        transition: 0s
+        .search-form input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #FFFFFF;
+            font-size: 15px;
+            height: 40px;
         }
-        /* Clear floats */
-        form.example::after {
-        content: "";
-        clear: both;
-        display: table;
+        .search-form input::placeholder { color: #94A3B8; }
+        .search-form button {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: #38BDF8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
         }
-        img.smaller {
-        width: 50%;
-        max-width: 300px;
-        margin-top: 20px;
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px;
         }
-        .outer {
-        display: table;
-        position: absolute;
-        height: 100%;
-        width: 100%;
+        .card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 20px 12px;
+            background: #111827;
+            border: 1px solid #1E293B;
+            border-radius: 16px;
+            text-decoration: none;
+            color: #F8FAFC;
+            transition: transform 0.12s ease, border-color 0.12s ease;
         }
-        .middle {
-        display: table-cell;
-        vertical-align: middle;
+        .card:active { transform: scale(0.97); border-color: #38BDF8; }
+        .icon-box {
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
-        .inner {
-        margin-left: auto;
-        margin-right: auto;
-        margin-bottom: 10%;
-        width: 100%;
+        .label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #E2E8F0;
         }
-        #search_input {
-        color: ${searchBarTextColor};
-        background-color: ${backgroundColor};
-        padding-left: 17px;
-        }
-        .search_bar {
-        display: table;
-        vertical-align: middle;
-        width: 90%;
-        height: 35px;
-        max-width: 500px;
-        margin: 0 auto;
-        }
-        .text{
-        font-weight: 300;
-        margin-top: 0;
-        }
-        .shortcuts{
-        max-width: 500px;
-        height:auto;
-        vertical-align: middle;
-        position: relative; 
-        left: 50%;
-        transform: translateX(-50%);
-        margin-right: 50px !important;
-        bottom: 10px;
-        }
-        .button-material {
-        position: relative;
-        display: inline-block;
-        box-sizing: border-box;
-        border: none;
-        border-radius: 4px;
-        padding: 0 16px;
-        min-width: 64px;
-        height: 36px;
-        vertical-align: middle;
-        text-align: center;
-        text-overflow: ellipsis;
-        text-transform: uppercase;
-        color: ${searchBarTextColor};
-        background-color: ${backgroundColor};
-        font-size: 14px;
-        font-weight: 500;
-        line-height: 36px;
-        overflow: hidden;
-        outline: none;
-        cursor: pointer;
-        transition: box-shadow 0.2s;
-        -webkit-tap-highlight-color: transparent;
-        -webkit-user-select: none;
-        -khtml-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        -o-user-select: none;
-        user-select: none;
-        }
-        .button-materials {
-        position: relative;
-        display: inline-block;
-        box-sizing: border-box;
-        border: none;
-        border-radius: 4px;
-        padding: 0 16px;
-        min-width: 64px;
-        height: 36px;
-        vertical-align: middle;
-        text-align: center;
-        text-overflow: ellipsis;
-        text-transform: uppercase;
-        color: ${accent};
-        background-color: ${backgroundColor};
-        font-size: 14px;
-        font-weight: 500;
-        line-height: 36px;
-        overflow: hidden;
-        outline: none;
-        cursor: pointer;
-        transition: box-shadow 0.2s;
-        -webkit-tap-highlight-color: transparent;
-        -webkit-user-select: none;
-        -khtml-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        -o-user-select: none;
-        user-select: none;
-        }
-        h2 {
-        -webkit-user-select: none;
-        -khtml-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        -o-user-select: none;
-        user-select: none;
-        }
-        .link {
-        height: 35px;
-        width: 35px;
-        background-color: ${searchBarColor};
-        border-radius: 50%;
-        display: inline-block;
-        margin-left: 15px;
-        margin-right: 15px;
-        }
-        .link-text {
-        display: inline-block;
-        }
-        .modal {
-        display: none; 
-        position: fixed; 
-        z-index: 1;
-        padding-top: 5vh; 
-        left: 0;
-        top: 0;
-        width: 100%; 
-        height: 100%; 
-        overflow: auto; 
-        background-color: rgb(0,0,0); 
-        background-color: rgba(0,0,0,0.4);
-        }
-        .modal-content {
-        background-color: ${backgroundColor};
-        color: ${searchBarTextColor};
-        margin: auto;
-        padding: 20px;
-        width: 80%;
-        border-radius: 8px;
-        -webkit-user-select: none;
-        -khtml-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        -o-user-select: none;
-        user-select: none;
-        }
-        input {
-        background-color: ${backgroundColor};
-        color: ${searchBarTextColor};
-        border: 0.5px solid ${searchBarTextColor};
-        padding-left: 5px;
-        padding-right: 5px;
-        border-radius: 4px;
-        }
-        input:focus{
-        outline: none;
-        }
-        img {
-        display: block;
-        margin-left: auto;
-        margin-right: auto;
-        -webkit-tap-highlight-color: transparent;
-        }
-        a {
-        -webkit-tap-highlight-color: transparent;
-        }
-        .column {
-        display: block;
-        flex-basis: 0;
-        flex-grow: 1;
-        flex-shrink: 1;
-        padding: .75rem;
-        }
-        .edit {
-        border: none;
-        outline: none;
-        }
-        #search_submit {
-        outline: none;
-        height: 45px;
+        .sub {
+            font-size: 11px;
+            color: #64748B;
+            margin-top: -6px;
         }
     </style>
-    <body>
-        <div class="outer">
-            <div class="middle">
-                <div class="inner">
-                    <img id="image_url" class="smaller" src="${IMAGE}">
-                    </br>
-                    </br>
-                    <form onsubmit="return search()" class="search_bar example" autocomplete="off">
-                        <button type="submit" id="search_submit">
-                            <svg height="24px" viewBox="0 0 24 24" width="24px" fill="${backgroundColor}">
-                                <path d="M0 0h24v24H0V0z" fill="none"/>
-                                <path d="M15.5 14h-.79l-.28-.27c1.2-1.4 1.82-3.31 1.48-5.34-.47-2.78-2.79-5-5.59-5.34-4.23-.52-7.79 3.04-7.27 7.27.34 2.8 2.56 5.12 5.34 5.59 2.03.34 3.94-.28 5.34-1.48l.27.28v.79l4.25 4.25c.41.41 1.08.41 1.49 0 .41-.41.41-1.08 0-1.49L15.5 14zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                            </svg>
-                        </button>
-                        <span>
-                        <input class="search" type="text" id="search_input" placeholder="${search}"/>
-                        </span>
-                    </form>
+</head>
+<body>
+    <img id="image_url" src="${IMAGE}" style="display:none" alt="" />
+    <div class="wrap">
+        <div class="brand">
+            <div class="brand-badge">Z</div>
+            <div class="brand-name">ZeroHop</div>
+        </div>
+
+        <form onsubmit="return search()" class="search-form" autocomplete="off">
+            <input type="text" id="search_input" placeholder="${search}" />
+            <button type="submit" id="search_submit" aria-label="Search">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#0B101B">
+                    <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                </svg>
+            </button>
+        </form>
+
+        <div class="grid">
+            <a class="card" href="https://www.hotstar.com/in">
+                <div class="icon-box" style="background: linear-gradient(135deg, #0D255B, #1D4ED8);">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="#FACC15">
+                        <path d="M12 2l2.6 6.2 6.7.6-5.1 4.4 1.5 6.6L12 16.3 6.3 19.8l1.5-6.6L2.7 8.8l6.7-.6z"/>
+                    </svg>
                 </div>
-            </div>
+                <div class="label">JioHotstar</div>
+                <div class="sub">Movies, Series &amp; Live</div>
+            </a>
+
+            <a class="card" href="https://www.sonyliv.com">
+                <div class="icon-box" style="background: linear-gradient(135deg, #31105E, #7C3AED);">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="#FFFFFF">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                </div>
+                <div class="label">SonyLIV</div>
+                <div class="sub">Shows &amp; Sports</div>
+            </a>
+
+            <a class="card" href="https://www.fancode.com">
+                <div class="icon-box" style="background: linear-gradient(135deg, #7C2D12, #EA580C);">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="#FFFFFF">
+                        <path d="M13 2L3 14h8l-1 8 10-12h-8z"/>
+                    </svg>
+                </div>
+                <div class="label">FanCode</div>
+                <div class="sub">Live Cricket &amp; Sports</div>
+            </a>
+
+            <a class="card" href="https://www.zee5.com">
+                <div class="icon-box" style="background: linear-gradient(135deg, #1E1B4B, #9333EA);">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="#FFFFFF">
+                        <path d="M4 5h16v3.2L9.4 16H20v3H4v-3.2L14.6 8H4z"/>
+                    </svg>
+                </div>
+                <div class="label">ZEE5</div>
+                <div class="sub">TV, Movies &amp; Originals</div>
+            </a>
         </div>
-        </div>
-        <script type="text/javascript">
-            function search() {
-                if (document.getElementById("search_input").value != "") {
-                    window.location.href = "${BASE_URL}" + document.getElementById("search_input").value;
-                    document.getElementById("search_input").value = "";
-                }
-                return false;
+    </div>
+
+    <script type="text/javascript">
+        function search() {
+            var q = document.getElementById("search_input").value.trim();
+            if (q !== "") {
+                window.location.href = "${BASE_URL}" + encodeURIComponent(q);
+                document.getElementById("search_input").value = "";
             }
-        </script>
-    </body>
+            return false;
+        }
+    </script>
+</body>
+</html>

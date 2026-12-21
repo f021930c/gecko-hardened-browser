@@ -249,12 +249,9 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
         val requestLocale = fulguris.locale.LocaleUtils.requestedLocale(userPreferences.locale)
         fulguris.locale.LocaleUtils.updateLocale(this, requestLocale)
 
-        // Import default bookmarks if none present
-        // Now doing this synchronously as on fast devices it could result in not showing the bookmarks on first start
-        if (bookmarkModel.count()==0L) {
-            Timber.d("Create default bookmarks")
-            val assetsBookmarks = BookmarkExporter.importBookmarksFromAssets(this@App)
-            bookmarkModel.addBookmarkList(assetsBookmarks)
+        // Keep bookmarks clean on first launch (OTT speed-dial tiles live on New Tab homepage.html)
+        if (bookmarkModel.count() == 0L) {
+            Timber.d("Skipping default asset bookmarks for ZeroHop clean New Tab")
         }
 
         if (BuildConfig.DEBUG) {

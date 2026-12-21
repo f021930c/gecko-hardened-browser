@@ -353,7 +353,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                         state.serverTzOffsetMin?.let { relay.exitOffsetMin = it }
                     }
                     iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#22C55E"))
-                    iBinding.relayStatusText.text = "Connected • ${state.rttMs} ms • ${state.exitIp}"
+                    val label = relay.activeProfileName.ifBlank { "Connected" }
+                    iBinding.relayStatusText.text = "$label • ${state.rttMs} ms • ${state.exitIp}"
                 }
                 is com.geckohardened.relay.TunnelState.Blocked -> {
                     iBinding.relayStatusDot.setBackgroundColor(Color.parseColor("#EF4444"))

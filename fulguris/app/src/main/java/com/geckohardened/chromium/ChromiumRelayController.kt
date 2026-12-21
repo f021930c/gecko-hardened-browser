@@ -26,10 +26,25 @@ import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+data class TunnelProfile(
+    val id: String,
+    val name: String,
+    val config: TunnelEndpointConfig,
+)
+
+data class TunnelStoreState(
+    val activeId: String,
+    val profiles: List<TunnelProfile>,
+) {
+    fun activeProfile(): TunnelProfile? =
+        profiles.firstOrNull { it.id == activeId } ?: profiles.firstOrNull()
+}
 
 object ChromiumDebugLog {
     private const val MAX = 150
@@ -105,7 +120,80 @@ class ChromiumSettingsStore(context: Context) {
         return String(cipher.doFinal(ct), Charsets.UTF_8)
     }
 
-    fun load(): TunnelEndpointConfig {
+    fun loadStoreState(): TunnelStoreState {
+        // 1. Check multi-profile store first
+        val multiEnc = prefs.getString("profiles_blob", null)
+        if (multiEnc != null) {
+            val jsonStr = runCatching { decrypt(multiEnc) }.getOrNull()
+            if (jsonStr != null) {
+                val parsed = runCatching {
+                    val root = JSONObject(jsonStr)
+                    val activeId = root.optString("activeId", "")
+                    val arr = root.optJSONArray("profiles") ?: JSONArray()
+                    val list = mutableListOf<TunnelProfile>()
+                    for (i in 0 until arr.length()) {
+                        val p = arr.optJSONObject(i) ?: continue
+                        val hdrs = mutableListOf<EdgeHeader>()
+                        p.optJSONArray("edgeHeaders")?.let { hArr ->
+                            for (j in 0 until hArr.length()) {
+                                val item = hArr.optJSONObject(j) ?: continue
+                                val n = item.optString("name", "")
+                                val v = item.optString("value", "")
+                                if (n.isNotBlank() && v.isNotBlank()) hdrs.add(EdgeHeader(n, v))
+                            }
+                        }
+                        list.add(
+                            TunnelProfile(
+                                id = p.optString("id", UUID.randomUUID().toString()),
+                                name = p.optString("name", "Tunnel ${i + 1}"),
+                                config = TunnelEndpointConfig(
+                                    serverUrl = p.optString("serverUrl", ""),
+                                    relayPskHex = p.optString("relayPskHex", ""),
+                                    edgeHeaders = hdrs,
+                                ),
+                            ),
+                        )
+                    }
+                    TunnelStoreState(activeId, list)
+                }.getOrNull()
+                if (parsed != null) return parsed
+            }
+        }
+
+        // 2. Auto-migrate legacy single-tunnel config if present
+        val legacy = loadLegacySingle()
+        if (legacy.isComplete()) {
+            val p = TunnelProfile(id = "default", name = "Default Tunnel", config = legacy)
+            val state = TunnelStoreState(activeId = p.id, profiles = listOf(p))
+            saveStoreState(state)
+            return state
+        }
+        return TunnelStoreState(activeId = "", profiles = emptyList())
+    }
+
+    fun saveStoreState(state: TunnelStoreState) {
+        val arr = JSONArray()
+        state.profiles.forEach { p ->
+            val hdrArr = JSONArray()
+            p.config.edgeHeaders.forEach { h ->
+                hdrArr.put(JSONObject().put("name", h.name).put("value", h.value))
+            }
+            arr.put(
+                JSONObject()
+                    .put("id", p.id)
+                    .put("name", p.name)
+                    .put("serverUrl", p.config.serverUrl)
+                    .put("relayPskHex", p.config.relayPskHex)
+                    .put("edgeHeaders", hdrArr),
+            )
+        }
+        val root = JSONObject()
+            .put("activeId", state.activeId)
+            .put("profiles", arr)
+        prefs.edit().putString("profiles_blob", encrypt(root.toString())).commit()
+    }
+
+    private fun loadLegacySingle(): TunnelEndpointConfig {
         val enc = prefs.getString("cfg_blob", null) ?: return TunnelEndpointConfig("", "")
         val jsonStr = runCatching { decrypt(enc) }.getOrNull() ?: return TunnelEndpointConfig("", "")
         return runCatching {
@@ -125,18 +213,6 @@ class ChromiumSettingsStore(context: Context) {
                 edgeHeaders = hdrs,
             )
         }.getOrDefault(TunnelEndpointConfig("", ""))
-    }
-
-    fun save(config: TunnelEndpointConfig) {
-        val arr = JSONArray()
-        config.edgeHeaders.forEach { h ->
-            arr.put(JSONObject().put("name", h.name).put("value", h.value))
-        }
-        val obj = JSONObject()
-            .put("serverUrl", config.serverUrl)
-            .put("relayPskHex", config.relayPskHex)
-            .put("edgeHeaders", arr)
-        prefs.edit().putString("cfg_blob", encrypt(obj.toString())).commit()
     }
 
     companion object {
@@ -163,17 +239,60 @@ class ChromiumRelayController private constructor(private val appContext: Contex
     @Volatile
     var exitOffsetMin: Int = -330
 
+    @Volatile
+    var activeProfileName: String = ""
+
     init {
-        val saved = settingsStore.load()
-        tunnelClient.updateConfig(saved)
-        ChromiumRelayService.sync(appContext, saved.isComplete())
+        val state = settingsStore.loadStoreState()
+        val active = state.activeProfile()
+        if (active != null) {
+            activeProfileName = active.name
+            tunnelClient.updateConfig(active.config)
+            ChromiumRelayService.sync(appContext, active.config.isComplete())
+        } else {
+            ChromiumRelayService.sync(appContext, false)
+        }
         registerNetworkMonitor()
     }
 
-    fun applyNewConfig(config: TunnelEndpointConfig) {
-        settingsStore.save(config)
-        tunnelClient.updateConfig(config)
-        ChromiumRelayService.sync(appContext, config.isComplete())
+    fun selectProfile(profileId: String) {
+        val st = settingsStore.loadStoreState()
+        val target = st.profiles.firstOrNull { it.id == profileId } ?: return
+        settingsStore.saveStoreState(st.copy(activeId = target.id))
+        activeProfileName = target.name
+        tunnelClient.updateConfig(target.config)
+        ChromiumRelayService.sync(appContext, target.config.isComplete())
+    }
+
+    fun upsertProfile(profile: TunnelProfile, activate: Boolean = true) {
+        val st = settingsStore.loadStoreState()
+        val next = st.profiles.toMutableList()
+        val idx = next.indexOfFirst { it.id == profile.id }
+        if (idx >= 0) next[idx] = profile else next.add(profile)
+        val nextActiveId = if (activate || st.activeId.isBlank()) profile.id else st.activeId
+        settingsStore.saveStoreState(TunnelStoreState(nextActiveId, next))
+        if (nextActiveId == profile.id) {
+            activeProfileName = profile.name
+            tunnelClient.updateConfig(profile.config)
+            ChromiumRelayService.sync(appContext, profile.config.isComplete())
+        }
+    }
+
+    fun deleteProfile(profileId: String) {
+        val st = settingsStore.loadStoreState()
+        val next = st.profiles.filterNot { it.id == profileId }
+        val nextActive = if (st.activeId == profileId) next.firstOrNull()?.id.orEmpty() else st.activeId
+        settingsStore.saveStoreState(TunnelStoreState(nextActive, next))
+        val active = next.firstOrNull { it.id == nextActive }
+        if (active != null) {
+            activeProfileName = active.name
+            tunnelClient.updateConfig(active.config)
+            ChromiumRelayService.sync(appContext, active.config.isComplete())
+        } else {
+            activeProfileName = ""
+            tunnelClient.updateConfig(TunnelEndpointConfig("", ""))
+            ChromiumRelayService.sync(appContext, false)
+        }
     }
 
     fun observeOnMain(onState: (TunnelState) -> Unit): Job {
