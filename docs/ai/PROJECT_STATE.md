@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.3.2` Widevine `ProcessConstruct` Decode Fix & Live DRM Debug Console
+## 1. Current Milestone: `v2.3.3` Stock Firefox Android Widevine Defaults & Native Media Logcat Capture
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,8 @@
 | **Hardened Firefox Reference Browser** | `android-app/app/` | Done | Mozilla Reference Browser (`MPL-2.0`, AC `164.0`) + `RelayForegroundService` Wi-Fi keepalive + Widevine EME DRM + address-bar search + high-contrast dark dialogs |
 | **AI Progressive-Disclosure Docs** | `AGENTS.md`, `CLAUDE.md`, `.agents/skills/*` | Done | Hierarchical rules + zero-token on-demand skills (`build-and-verify`, `leak-audit`) |
 
-## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.3.2`)
+## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.3.3`)
+- **Stock Android Widevine Defaults & Native Logcat Capture (`v2.3.3`):** Shaka Player Demo + JioHotstar (`Loki`) still played 2s audio with black screen / tab reloads under custom `media.android-media-codec.preferred` / `media.gmp-widevinecdm.*` overrides. Stripped `GeckoConfigWriter.kt` back to stock Firefox Android Widevine defaults (`media.eme.enabled=true`, `require-app-approval=false`, autoplay), set `android:hardwareAccelerated="true"`, and added filtered native Android `logcat` (`MediaDrm`/`MediaCodec`/`CodecProxy`/`Crash`) to **Audit → Copy Audit + Errors**.
 - **Widevine `ProcessConstruct` Decode Fix (`v2.3.2`):** Debug Console captured `ERROR 3 (DECODE): ProcessConstruct` + `getStatusForPolicy NotSupportedError` on JioHotstar (`Loki`) and Bitmovin DRM when `SW_SECURE_DECODE` ran on L1 Pixel 6. Fixed in `GeckoConfigWriter.kt` by setting `media.mediadrm-widevinecdm.allow-insecure = true`, `media.eme.hdcp-policy-check.enabled = false`, and `media.eme.hevc.enabled` / `media.hevc.enabled = false` (staying on AVC1/H.264).
 - **One-Tap Copy Audit & Live Debug Console (`v2.3.1`):** Added `RelayDebugLog` ring buffer + `proxy-guard` live capture of EME/Widevine (`requestMediaKeySystemAccess`, `getStatusForPolicy`, `encrypted`), `<video>` errors/stalls/playing, HTTP `>=400`/network errors, uncaught JS errors, and tunnel blocks, surfaced in `DiagnosticsDialog` with selectable text, **Copy Audit**, **Copy Errors**, **Copy Full Log**, **Clear Log**, and Shaka Player + Bitmovin test tabs.
 - **In-Place APK Updates (`v2.3.0`):** CI previously ran `keytool -genkeypair` every build (new signature each release → Android refused updates). Now a permanent PKCS12 key (secrets `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`, alias `geckohardened`, backup `~/.geckohardened-signing/`) signs every APK; CI fails if secrets are missing. Users uninstall once when moving from ≤v2.2.1 to v2.3.0, never again.
@@ -26,4 +27,4 @@
 
 ## 3. GitHub Repository & Automated Releases
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.3.2` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.3.3` / `latest`).

@@ -53,33 +53,13 @@ object GeckoConfigWriter {
             "media.peerconnection.ice.no_host" to true,
             "media.peerconnection.ice.proxy_only_if_behind_proxy" to true,
 
-            // 5. Enable Widevine DRM (EME), Hardware Video Decoding & Seamless OTT Autoplay
+            // 5. Widevine DRM (EME) & Autoplay — use stock Firefox Android (GeckoView) MediaDrm/MediaCodec
+            // defaults instead of overriding desktop GMP or MediaCodec prefs (custom codec overrides caused
+            // audio-only / black screen / ProcessConstruct & tab crashes on Pixel 6 L1 Widevine streams).
             "media.eme.enabled" to true,
             "media.eme.require-app-approval" to false,
-            "media.mediadrm-widevinecdm.visible" to true,
-            "media.gmp-widevinecdm.visible" to true,
-            "media.gmp-widevinecdm.enabled" to true,
-            "media.hardware-video-decoding.enabled" to true,
-            "media.navigator.mediacapabilities.enabled" to true,
             "media.autoplay.default" to 0,
             "media.autoplay.blocking_policy" to 0,
-
-            // 5b. Widevine DRM compatibility on Android L1 devices (e.g. Pixel 6):
-            // - allow-insecure=true is REQUIRED so SW_SECURE_DECODE (L3) streams do not fail MediaCodec ProcessConstruct
-            // - hdcp-policy-check=false because GeckoView/Fennec does not implement getStatusForPolicy (throws NotSupportedError)
-            // - eme.hevc / hevc=false so OTT players stay on stable AVC1/H.264 instead of switching into broken encrypted HEVC
-            "media.eme.encrypted-media-encryption-scheme.enabled" to true,
-            "media.eme.hdcp-policy-check.enabled" to false,
-            "media.eme.hevc.enabled" to false,
-            "media.eme.vp9-in-mp4.enabled" to true,
-            "media.hevc.enabled" to false,
-            "media.av1.enabled" to true,
-            "media.mediasource.enabled" to true,
-            "media.mediasource.mp4.enabled" to true,
-            "media.mediasource.webm.enabled" to true,
-            "media.android-media-codec.enabled" to true,
-            "media.android-media-codec.preferred" to true,
-            "media.mediadrm-widevinecdm.allow-insecure" to true,
 
             // 6. Silence Gecko Background "Phone-Home" & Captive-Portal Probes
             "network.captive-portal-service.enabled" to false,

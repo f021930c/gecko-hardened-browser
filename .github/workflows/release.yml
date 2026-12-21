@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.2
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.3
 
   build-android:
     name: Build Hardened Firefox Browser (.apk)
@@ -174,25 +174,22 @@ jobs:
             GeckoHardened-android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.3.2 / Latest)
+      - name: Publish Release (v2.3.3 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.3.2"
+            TAG_NAME="v2.3.3"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.3.2 — Widevine `ProcessConstruct` Decode Fix (JioHotstar & Bitmovin DRM)
+          ## GeckoHardened v2.3.3 — Stock Firefox Android Widevine Defaults & Native Media Logcat Capture
 
-          ### What's New in v2.3.2
-          - **In-Place Android Update:** Signed with the permanent release key — installs directly over `v2.3.0`/`v2.3.1` without uninstalling (keeps all tabs, settings, and tunnel config).
-          - **Fixed Widevine `ERROR 3 (DECODE): ProcessConstruct` on Pixel 6 / L1 Android devices:**
-            - Enabled `media.mediadrm-widevinecdm.allow-insecure = true` so browser `SW_SECURE_DECODE` (L3) Widevine streams initialize `MediaCodec` cleanly on L1 hardware.
-            - Disabled `media.eme.hdcp-policy-check.enabled = false` (GeckoView/Fennec does not support `getStatusForPolicy` and threw `NotSupportedError`).
-            - Disabled `media.eme.hevc.enabled` / `media.hevc.enabled` so OTT players stay on stable AVC1/H.264 instead of failing `ProcessConstruct` on encrypted HEVC transitions.
-          - **Includes All v2.3.1 Features:** One-tap **Copy Audit**, **Copy Audit + Errors**, live DRM/Video/HTTP/JS **Debug & Errors** console, and Bitmovin + Shaka Player Widevine test tabs.
+          ### What's New in v2.3.3
+          - **In-Place Android Update:** Signed with the permanent release key — installs directly over `v2.3.0`–`v2.3.2` without uninstalling.
+          - **Restored Stock Firefox Android Widevine/MediaCodec Defaults:** Removed custom desktop GMP (`media.gmp-widevinecdm.*`) and `media.android-media-codec.preferred` overrides from `GeckoConfigWriter.kt` and enabled `android:hardwareAccelerated="true"` in `AndroidManifest.xml` to eliminate audio-only / black-screen / tab-reload crashes on Widevine DRM streams.
+          - **One-Tap Native Android `MediaDrm`/`MediaCodec`/Crash Logcat Capture:** **Audit → Copy Audit + Errors** and **Copy Full Log** now also include filtered native Android `logcat` lines (`MediaDrm`, `MediaCodec`, `CodecProxy`, `Widevine`, `CryptoException`, `Crash`) for instant root-cause debugging.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |

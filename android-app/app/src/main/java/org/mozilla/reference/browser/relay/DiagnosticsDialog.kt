@@ -81,6 +81,23 @@ object DiagnosticsDialog {
         }
     }
 
+    private fun readNativeMediaLogcat(): String {
+        return runCatching {
+            val proc = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "250"))
+            val allLines = proc.inputStream.bufferedReader().use { it.readLines() }
+            val regex = Regex(
+                "MediaDrm|MediaCodec|CodecProxy|Widevine|EME|GeckoMedia|RemoteDataDecoder|CryptoException|Surface|FATAL|SIGSEGV|ProcessConstruct|GeckoSession|Crash",
+                RegexOption.IGNORE_CASE,
+            )
+            val filtered = allLines.filter { regex.containsMatchIn(it) }.takeLast(45)
+            if (filtered.isEmpty()) {
+                "(No native MediaDrm/MediaCodec/Gecko crash lines in recent logcat)"
+            } else {
+                filtered.joinToString("\n")
+            }
+        }.getOrElse { "(logcat unavailable: ${it.message})" }
+    }
+
     private fun makeActionButton(context: Context, label: String, colorHex: String, onClick: () -> Unit): Button {
         return Button(context).apply {
             text = label
@@ -149,9 +166,12 @@ object DiagnosticsDialog {
                 appendLine(report)
                 appendLine()
                 appendLine("=== Captured DRM / Video / HTTP / Tunnel Debug Log ===")
-                append(RelayDebugLog.dumpAll())
+                appendLine(RelayDebugLog.dumpAll())
+                appendLine()
+                appendLine("=== Native Android MediaDrm / MediaCodec / Crash Log ===")
+                append(readNativeMediaLogcat())
             }
-            copyToClipboard(context, "GeckoHardened Full Debug", combined, "Copied Audit + Debug log to clipboard")
+            copyToClipboard(context, "GeckoHardened Full Debug", combined, "Copied Audit + Errors + Native Log")
         }
         val btnDebug = makeActionButton(darkCtx, "Debug & Errors (${RelayDebugLog.errorCount()})", "#FBBF24") {
             dialog?.dismiss()
@@ -238,9 +258,12 @@ object DiagnosticsDialog {
                 appendLine("=== Full Debug Log (${RelayDebugLog.count()}) ===")
                 appendLine(RelayDebugLog.dumpAll())
                 appendLine()
+                appendLine("=== Native Android MediaDrm / MediaCodec / Crash Log ===")
+                appendLine(readNativeMediaLogcat())
+                appendLine()
                 append(auditSummary)
             }
-            copyToClipboard(context, "GeckoHardened Full Log", payload, "Copied full debug log to clipboard")
+            copyToClipboard(context, "GeckoHardened Full Log", payload, "Copied full debug + native log")
         }
 
         root.addView(makeButtonRow(darkCtx, btnCopyErrors, btnCopyFull))
