@@ -194,6 +194,59 @@ function buildDebugObserverContentScript() {
       } catch (_) {}
     };
 
+    // Hotstar-only WebCompat shim for GeckoView Android (Mozilla WebCompat #143193/#132686):
+    // 1. Shim MediaKeys.getStatusForPolicy -> "usable" (Fennec throws NotSupportedError).
+    // 2. Reject Dolby/HEVC/AV1/VP9 codecs on hotstar.com so Hotstar selects stable AVC1 (H.264) + AAC (mp4a).
+    if (/(^|\.)hotstar\.com$/i.test(host)) {
+      const blockedCodecRe = /(ec-3|ac-3|ac-4|dtsc|dtse|dtsx|hev1|hvc1|dvh1|dvhe|av01|vp09|vp9)/i;
+      if (window.MediaSource && typeof window.MediaSource.isTypeSupported === "function") {
+        const origITS = window.MediaSource.isTypeSupported.bind(window.MediaSource);
+        window.MediaSource.isTypeSupported = function(mime) {
+          if (typeof mime === "string" && blockedCodecRe.test(mime)) return false;
+          return origITS(mime);
+        };
+      }
+      if (window.MediaKeys && window.MediaKeys.prototype) {
+        try {
+          Object.defineProperty(window.MediaKeys.prototype, "getStatusForPolicy", {
+            value: function() { return Promise.resolve("usable"); },
+            configurable: true,
+            writable: true
+          });
+        } catch (_) {}
+      }
+      if (navigator && typeof navigator.requestMediaKeySystemAccess === "function") {
+        const origHotstarRMKSA = navigator.requestMediaKeySystemAccess.bind(navigator);
+        navigator.requestMediaKeySystemAccess = function(keySystem, configs) {
+          let filtered = configs;
+          try {
+            if (Array.isArray(configs)) {
+              const cleaned = configs.map(function(c) {
+                if (!c || typeof c !== "object") return c;
+                const copy = Object.assign({}, c);
+                if (Array.isArray(copy.videoCapabilities)) {
+                  const vc = copy.videoCapabilities.filter(function(v) {
+                    return !(v && typeof v.contentType === "string" && blockedCodecRe.test(v.contentType));
+                  });
+                  if (vc.length > 0) copy.videoCapabilities = vc;
+                }
+                if (Array.isArray(copy.audioCapabilities)) {
+                  const ac = copy.audioCapabilities.filter(function(a) {
+                    return !(a && typeof a.contentType === "string" && blockedCodecRe.test(a.contentType));
+                  });
+                  if (ac.length > 0) copy.audioCapabilities = ac;
+                }
+                return copy;
+              });
+              if (cleaned.length > 0) filtered = cleaned;
+            }
+          } catch (_) {}
+          return origHotstarRMKSA(keySystem, filtered);
+        };
+      }
+      send("HOTSTAR", "WebCompat shim active (H.264+AAC, getStatusForPolicy=usable)", false);
+    }
+
     // Capture uncaught page & promise errors
     window.addEventListener("error", function(ev) {
       if (ev && ev.message) {
