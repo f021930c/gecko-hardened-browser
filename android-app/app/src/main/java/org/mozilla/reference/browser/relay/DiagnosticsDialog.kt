@@ -77,7 +77,10 @@ object DiagnosticsDialog {
             appendLine("• Fail-Closed Rejections: ${snap.failClosedRejectCount}")
             appendLine("• Captured Debug Events: ${RelayDebugLog.count()} (${RelayDebugLog.errorCount()} errors)")
             appendLine()
-            append(MediaDrmProbe.report())
+            appendLine(MediaDrmProbe.report().trimEnd())
+            appendLine()
+            appendLine("=== Recent Page / DRM / Video Errors ===")
+            append(RelayDebugLog.dumpErrorsOnly().lines().takeLast(12).joinToString("\n"))
         }
     }
 
@@ -158,10 +161,14 @@ object DiagnosticsDialog {
 
         var dialog: AlertDialog? = null
 
-        val btnCopyAudit = makeActionButton(darkCtx, "Copy Audit", "#38BDF8") {
-            copyToClipboard(context, "GeckoHardened Audit", report, "Copied Audit report to clipboard")
+        val btnCopyAudit = makeActionButton(darkCtx, "Copy Errors Only", "#38BDF8") {
+            val errPayload = buildString {
+                appendLine("=== Errors (${RelayDebugLog.errorCount()}) ===")
+                appendLine(RelayDebugLog.dumpErrorsOnly())
+            }
+            copyToClipboard(context, "GeckoHardened Errors", errPayload, "Copied ${RelayDebugLog.errorCount()} errors to clipboard")
         }
-        val btnCopyAll = makeActionButton(darkCtx, "Copy Audit + Errors", "#34D399") {
+        val btnCopyAll = makeActionButton(darkCtx, "Copy All Debug", "#34D399") {
             val combined = buildString {
                 appendLine(report)
                 appendLine()

@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.4
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.5
 
   build-android:
     name: Build Hardened Firefox Browser (.apk)
@@ -174,24 +174,24 @@ jobs:
             GeckoHardened-android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.3.4 / Latest)
+      - name: Publish Release (v2.3.5 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.3.4"
+            TAG_NAME="v2.3.5"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.3.4 — JioHotstar WebCompat Shim (H.264+AAC & HDCP Policy)
+          ## GeckoHardened v2.3.5 — Restore Video Player Controls & 1-Tap Copy Errors / Full Debug
 
-          ### What's New in v2.3.4
-          - **In-Place Android Update:** Signed with the permanent release key — installs directly over `v2.3.0`–`v2.3.3` without uninstalling.
-          - **JioHotstar-Only WebCompat Shim (`proxy-guard/background.js`):**
-            - Shims `MediaKeys.prototype.getStatusForPolicy` to resolve `"usable"` on `hotstar.com` (preventing GeckoView's `NotSupportedError: Currently Fennec does not support GetStatusForPolicy`).
-            - Filters Dolby (`ec-3`/`ac-3`), HEVC (`hvc1`/`hev1`), AV1, and VP9 in `MediaSource.isTypeSupported` & `requestMediaKeySystemAccess` on `hotstar.com` so Disney/Marvel/Universal titles select stable **H.264 (`avc1`) + AAC (`mp4a`)** streams instead of hitting `ERROR 3 (DECODE)`.
-          - **Includes All v2.3.3 Features:** Stock Firefox Android Widevine L1 defaults (Shaka Player verified working), one-tap **Copy Audit**, **Copy Errors**, and native Android `MediaDrm`/`MediaCodec` logcat capture.
+          ### What's New in v2.3.5
+          - **In-Place Android Update:** Signed with the permanent release key — installs directly over `v2.3.0`–`v2.3.4` without uninstalling.
+          - **Restored Video Player UI/Controls:** Removed the `v2.3.4` `hotstar.com` `MediaSource.isTypeSupported` / `getStatusForPolicy` JS shim that caused Hotstar's player controls to disappear before mounting.
+          - **Better Audit & Debugging Tools (`DiagnosticsDialog.kt`):**
+            - The main **Audit** dialog now displays the **Recent Page / DRM / Video Errors** inline right below Widevine telemetry.
+            - Replaced separate copy buttons with direct **Copy Errors Only** and **Copy All Debug** (copies Audit + recent errors + full event log + native Android `MediaDrm`/`MediaCodec` logcat in one tap).
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |

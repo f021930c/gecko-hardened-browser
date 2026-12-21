@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.3.4` JioHotstar WebCompat Shim (H.264+AAC & `getStatusForPolicy`)
+## 1. Current Milestone: `v2.3.5` Restore Video Player Controls & 1-Tap Copy Errors / Full Debug
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,8 @@
 | **Hardened Firefox Reference Browser** | `android-app/app/` | Done | Mozilla Reference Browser (`MPL-2.0`, AC `164.0`) + `RelayForegroundService` Wi-Fi keepalive + Widevine EME DRM + address-bar search + high-contrast dark dialogs |
 | **AI Progressive-Disclosure Docs** | `AGENTS.md`, `CLAUDE.md`, `.agents/skills/*` | Done | Hierarchical rules + zero-token on-demand skills (`build-and-verify`, `leak-audit`) |
 
-## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.3.4`)
+## 2. Key Fixes & Architectural Decisions (`v2.0.0` – `v2.3.5`)
+- **Restored Player UI & 1-Tap Error Debugging (`v2.3.5`):** Reverted the `v2.3.4` `hotstar.com` `MediaSource.isTypeSupported`/`getStatusForPolicy` JS shim in `proxy-guard/background.js` (which prevented Hotstar's player controls from mounting), while keeping stock Firefox Android Widevine defaults (`v2.3.3`, Shaka Player L1 working). Upgraded `DiagnosticsDialog.kt` to show recent page/DRM/video errors inline in Audit with **Copy Errors Only** and **Copy All Debug** (Audit + Errors + Events + native `MediaDrm`/`MediaCodec` logcat).
 - **JioHotstar WebCompat Shim (`v2.3.4`):** Shaka Player Widevine L1 verified working on `v2.3.3`, while `hotstar.com` Disney/Universal titles hit `getStatusForPolicy NotSupportedError` + `ERROR 3 (DECODE)` (Mozilla WebCompat `#143193`/`#132686`). Added a `hotstar.com`-only shim in `proxy-guard/background.js` resolving `getStatusForPolicy` to `"usable"` and restricting `MediaSource.isTypeSupported` / `requestMediaKeySystemAccess` to H.264 (`avc1`) + AAC (`mp4a`).
 - **Stock Android Widevine Defaults & Native Logcat Capture (`v2.3.3`):** Shaka Player Demo + JioHotstar (`Loki`) still played 2s audio with black screen / tab reloads under custom `media.android-media-codec.preferred` / `media.gmp-widevinecdm.*` overrides. Stripped `GeckoConfigWriter.kt` back to stock Firefox Android Widevine defaults (`media.eme.enabled=true`, `require-app-approval=false`, autoplay), set `android:hardwareAccelerated="true"`, and added filtered native Android `logcat` (`MediaDrm`/`MediaCodec`/`CodecProxy`/`Crash`) to **Audit → Copy Audit + Errors**.
 - **Widevine `ProcessConstruct` Decode Fix (`v2.3.2`):** Debug Console captured `ERROR 3 (DECODE): ProcessConstruct` + `getStatusForPolicy NotSupportedError` on JioHotstar (`Loki`) and Bitmovin DRM when `SW_SECURE_DECODE` ran on L1 Pixel 6. Fixed in `GeckoConfigWriter.kt` by setting `media.mediadrm-widevinecdm.allow-insecure = true`, `media.eme.hdcp-policy-check.enabled = false`, and `media.eme.hevc.enabled` / `media.hevc.enabled = false` (staying on AVC1/H.264).
@@ -28,4 +29,4 @@
 
 ## 3. GitHub Repository & Automated Releases
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.3.4` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-arm64-v8a.apk`, `GeckoHardened-android.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.3.5` / `latest`).
