@@ -38,5 +38,12 @@ Requires **JDK 17+** (`JAVA_HOME`) and **Android SDK API 35** (`ANDROID_HOME`).
 3. Confirm R8 keeps `SnakeYAML` in release builds:
    - Check `android-app/app/proguard-rules.pro` contains `-keep class org.yaml.snakeyaml.** { *; }`.
 
-## 3. Post-Verification State Update
+## 3. Release Checklist (Every Change)
+1. Bump `ServerVersion` (`windows-server/internal/server/handler.go`), the default `TAG_NAME`, release notes, and GHCR tag in `.github/workflows/release.yml`.
+2. Locally: `go vet ./...`, `GOOS=windows go vet ./...`, `GOOS=linux go vet ./...`, `go test -race ./...`.
+3. Push to `main`, then `gh run watch <id> --exit-status`; on failure `gh run view <id> --log-failed`.
+4. Verify `gh release view <tag> --json assets` lists 7 assets (2 APKs, Windows exe, 2 Linux binaries, `docker-compose.yml`, `SHA256SUMS.txt`).
+5. APK signing MUST use the permanent secret keystore (step "Restore permanent signing keystore") so users update in place without uninstalling.
+
+## 4. Post-Verification State Update
 Update [../../../docs/ai/PROJECT_STATE.md](../../../docs/ai/PROJECT_STATE.md) with any changed commands, versions, or test results.

@@ -64,6 +64,21 @@ object GeckoConfigWriter {
             "media.autoplay.default" to 0,
             "media.autoplay.blocking_policy" to 0,
 
+            // 5b. Premium studio DRM (Disney/Marvel/Universal titles): CBCS encryption scheme,
+            // HDCP policy checks, encrypted HEVC/AV1/VP9, and Android MediaCodec hardware path.
+            "media.eme.encrypted-media-encryption-scheme.enabled" to true,
+            "media.eme.hdcp-policy-check.enabled" to true,
+            "media.eme.hevc.enabled" to true,
+            "media.eme.vp9-in-mp4.enabled" to true,
+            "media.hevc.enabled" to true,
+            "media.av1.enabled" to true,
+            "media.mediasource.enabled" to true,
+            "media.mediasource.mp4.enabled" to true,
+            "media.mediasource.webm.enabled" to true,
+            "media.android-media-codec.enabled" to true,
+            "media.android-media-codec.preferred" to true,
+            "media.mediadrm-widevinecdm.allow-insecure" to false,
+
             // 6. Silence Gecko Background "Phone-Home" & Captive-Portal Probes
             "network.captive-portal-service.enabled" to false,
             "network.connectivity-service.enabled" to false,

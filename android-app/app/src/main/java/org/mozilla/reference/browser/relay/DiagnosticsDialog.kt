@@ -53,12 +53,15 @@ object DiagnosticsDialog {
             appendLine("• Last Stream: ${snap.lastStreamEvent}")
             appendLine("• Blocked Localhost/LAN SSRF: ${snap.blockedLocalTargetCount}")
             appendLine("• Fail-Closed Rejections: ${snap.failClosedRejectCount}")
+            appendLine()
+            append(MediaDrmProbe.report())
         }
 
         val testPages = arrayOf(
             "Open IP & DNS Leak Check (ipleak.net)" to "https://ipleak.net/",
             "Open Cloudflare Trace (Exit IP / HTTPv)" to "https://www.cloudflare.com/cdn-cgi/trace",
             "Open WebRTC Surface Check (browserleaks)" to "https://browserleaks.com/webrtc",
+            "Open DRM / Widevine Playback Test (Bitmovin)" to "https://bitmovin.com/demos/drm",
         )
 
         val darkCtx = ContextThemeWrapper(

@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.2.1
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.3.0
 
   build-android:
     name: Build Hardened Firefox Browser (.apk)
@@ -106,20 +106,24 @@ jobs:
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare signing keystore
+      # PERMANENT signing key (never regenerate!) so every new APK installs as an in-place update.
+      # Fails loudly instead of falling back to an ephemeral key, which would force users to uninstall.
+      - name: Restore permanent signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          KEYSTORE_FILE="$RUNNER_TEMP/geckohardened-release.jks"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE_FILE" \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias geckohardened \
-            -storepass GeckoHardenedSign2026 \
-            -keypass GeckoHardenedSign2026 \
-            -dname "CN=GeckoHardened, OU=Security, O=GeckoHardened, L=Local, S=NA, C=US"
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets missing. Refusing to sign with a throwaway key (would break in-place APK updates)."
+            exit 1
+          fi
+          KEYSTORE_FILE="$RUNNER_TEMP/geckohardened-release.p12"
+          echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+          keytool -list -storetype pkcs12 -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASS" -alias geckohardened > /dev/null
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
-          echo "ANDROID_KEYSTORE_PASSWORD=GeckoHardenedSign2026" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=geckohardened" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=GeckoHardenedSign2026" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
 
       - name: Run Kotlin unit tests & assemble Firefox Reference Browser APKs
         run: |
@@ -170,22 +174,23 @@ jobs:
             GeckoHardened-android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.2.1 / Latest)
+      - name: Publish Release (v2.3.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.2.1"
+            TAG_NAME="v2.3.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## GeckoHardened v2.2.1 — Seamless Windows Upgrader & Android Settings/Add-ons Fix
+          ## GeckoHardened v2.3.0 — In-Place Android Updates & Premium DRM Video
 
-          ### What's New in v2.2.1
-          - **Seamless Windows Service Upgrader (`gecko-relay-windows-x64.exe`):** Double-clicking any new `.exe` automatically disables SCM crash-respawn, stops the old service, terminates any lingering `gecko-relay*.exe` processes holding port `8787`, atomically replaces the installed binary (preserving your Relay PSK), updates/recreates `GeckoRelayService` with valid `SERVICE_WIN32_OWN_PROCESS` parameters, and starts the new version immediately.
-          - **Android Settings, Add-ons & Tabs Fix:** Isolated `BrowserActivity`'s tunnel overlay into `activity_browser.xml` (default `gone`) and restored `activity_main.xml` to a pure fragment container so Firefox **Settings**, **Add-ons**, **Synced Tabs**, and **Tabs** never display the fail-closed overlay when connected.
-          - **Includes All v2.2.0 Features:** OTT Series & Movies Widevine DRM + exit-timezone sync, Android background `RelayForegroundService` Wi-Fi keepalive + zero page auto-refresh, direct address-bar Google search, high-contrast dark dialogs, and 24/7 self-healing Windows, Linux (`systemd`), and Docker servers with 30-day/180-day tiered log retention.
+          ### What's New in v2.3.0
+          - **Android updates install over the old app:** APKs are now signed with one permanent release key. **Uninstall once** to move off the old throwaway-key builds; every release after v2.3.0 installs as a normal update (tabs, settings, and tunnel config kept).
+          - **Premium studio video (Disney/Marvel/Universal):** Turned on CBCS encryption scheme, HDCP policy checks, encrypted HEVC/AV1/VP9, and the Android MediaCodec hardware path for Widevine.
+          - **DRM diagnostics:** The Audit dialog now shows the Widevine security level (L1/L3), HDCP level, and secure hardware decoders, plus a Bitmovin DRM playback test tab.
+          - Includes all v2.2.1 fixes (seamless Windows service upgrader, Settings/Add-ons overlay fix).
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |

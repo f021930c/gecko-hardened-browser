@@ -14,3 +14,8 @@ Scoped instructions for `android-app/` (based on official **Mozilla Firefox Refe
    - `NetworkCallback.onAvailable` must call `tunnelClient.reconnectIfDisconnected()` (never `reconnectNow()`), so active `/ws/status` salt handshakes aren't aborted mid-flight.
 4. **R8 Keep Rules (`app/proguard-rules.pro`):**
    - Always keep `org.yaml.snakeyaml.**` and `org.mozilla.gecko.util.DebugConfig` so `assembleNightly` parses `geckoview-config.yaml`.
+5. **In-Place APK Updates (never force uninstall):**
+   - `nightly` builds sign ONLY via `signingConfigs.ciRelease` from the permanent PKCS12 key restored from secrets `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD` (alias `geckohardened`). Never add `keytool -genkeypair` to CI, never rotate the key, never change `applicationId`, never lower `versionCode`.
+6. **Layouts:** `BrowserActivity` uses `activity_browser.xml` (tunnel header + `failClosedOverlay`, default `gone`). `activity_main.xml` is a bare `@id/container` for `SettingsActivity`/`AddonsActivity`/`SyncedTabsActivity` — never put the overlay back there.
+7. **OTT / DRM Video:** Keep Widevine EME + CBCS + HDCP + HEVC/AV1 + MediaCodec prefs in `GeckoConfigWriter.kt`, `SitePermissionsRules` (`mediaKeySystemAccess`, autoplay, persistent storage = ALLOWED) in `BaseBrowserFragment.kt`, and tracking protection limited to `CRYPTOMINING`+`FINGERPRINTING` in `Core.kt`. `MediaDrmProbe.kt` (Audit dialog) reports Widevine level/HDCP/secure decoders for diagnosis.
+8. **AC API gotchas:** `selectedOrDefaultSearchEngine` lives in `mozilla.components.browser.state.state`; `TrackingProtectionPolicy.select(trackingCategories = arrayOf(...))`.
