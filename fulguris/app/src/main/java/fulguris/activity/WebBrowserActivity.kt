@@ -365,9 +365,13 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 }
             }
         }
+        val videoJob = relay.observeVideoPlayingOnMain { playing ->
+            updateAutoPipParams(playing)
+        }
         lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
                 job.cancel()
+                videoJob.cancel()
                 if (pipReceiverRegistered) {
                     runCatching { unregisterReceiver(pipActionReceiver) }
                     pipReceiverRegistered = false
@@ -3906,18 +3910,34 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         )
     }
 
+    private fun ensurePipReceiverRegistered() {
+        if (pipReceiverRegistered) return
+        val filter = android.content.IntentFilter(ACTION_PIP_CONTROL)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(pipActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(pipActionReceiver, filter)
+        }
+        pipReceiverRegistered = true
+    }
+
+    private fun updateAutoPipParams(videoPlaying: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        runCatching {
+            if (videoPlaying) ensurePipReceiverRegistered()
+            val builder = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(android.util.Rational(16, 9))
+                .setActions(buildPipRemoteActions())
+                .setAutoEnterEnabled(videoPlaying)
+                .setSeamlessResizeEnabled(true)
+            setPictureInPictureParams(builder.build())
+        }
+    }
+
     private fun enterPipMode() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             try {
-                if (!pipReceiverRegistered) {
-                    val filter = android.content.IntentFilter(ACTION_PIP_CONTROL)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        registerReceiver(pipActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-                    } else {
-                        registerReceiver(pipActionReceiver, filter)
-                    }
-                    pipReceiverRegistered = true
-                }
+                ensurePipReceiverRegistered()
                 isPipRequested = true
                 val builder = android.app.PictureInPictureParams.Builder()
                     .setAspectRatio(android.util.Rational(16, 9))
@@ -4097,7 +4117,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (customView != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        val relay = com.geckohardened.chromium.ChromiumRelayController.get(this)
+        if (relay.isVideoPlaying && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             enterPipMode()
         }
     }

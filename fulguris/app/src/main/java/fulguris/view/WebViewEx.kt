@@ -57,6 +57,14 @@ class WebViewEx : WebView {
     private fun initNestedScrollDetection() {
         addJavascriptInterface(NestedScrollBridge(), NESTED_SCROLL_JS_INTERFACE)
         addJavascriptInterface(BlobDownloadBridge(), BLOB_JS_INTERFACE)
+        addJavascriptInterface(ZeroHopMediaBridge(), "__zeroHopMedia")
+    }
+
+    private inner class ZeroHopMediaBridge {
+        @android.webkit.JavascriptInterface
+        fun setPlaying(playing: Boolean) {
+            com.geckohardened.chromium.ChromiumRelayController.get(context).setVideoPlaying(playing)
+        }
     }
 
     /**

@@ -484,6 +484,7 @@ class WebPageClient(
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         Timber.i("$ihs : onPageStarted - $url")
         val relay = com.geckohardened.chromium.ChromiumRelayController.get(view.context)
+        relay.setVideoPlaying(false)
         val tz = relay.exitTimezone.ifBlank { "Asia/Kolkata" }
         val offset = relay.exitOffsetMin
         view.evaluateJavascript(
@@ -508,6 +509,29 @@ class WebPageClient(
                 PatchedDTF.supportedLocalesOf = OrigDTF.supportedLocalesOf.bind(OrigDTF);
                 Intl.DateTimeFormat = PatchedDTF;
                 Date.prototype.getTimezoneOffset = function() { return $offset; };
+                if (!window.__zeroHopMediaHooked) {
+                  window.__zeroHopMediaHooked = true;
+                  var reportMedia = function() {
+                    try {
+                      var vids = document.querySelectorAll('video');
+                      var active = false;
+                      for (var i = 0; i < vids.length; i++) {
+                        var v = vids[i];
+                        if (!v.paused && !v.ended && v.readyState >= 2 && (v.videoWidth > 0 || v.clientWidth > 0)) {
+                          active = true;
+                          break;
+                        }
+                      }
+                      if (window.__zeroHopMedia) window.__zeroHopMedia.setPlaying(active);
+                    } catch (_) {}
+                  };
+                  ['playing', 'play', 'pause', 'ended', 'emptied'].forEach(function(ev) {
+                    document.addEventListener(ev, reportMedia, true);
+                  });
+                  window.addEventListener('pagehide', function() {
+                    try { if (window.__zeroHopMedia) window.__zeroHopMedia.setPlaying(false); } catch (_) {}
+                  });
+                }
               } catch (_) {}
             })();
             """.trimIndent(),

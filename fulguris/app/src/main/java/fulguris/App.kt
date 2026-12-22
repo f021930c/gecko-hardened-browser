@@ -249,16 +249,21 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
         val requestLocale = fulguris.locale.LocaleUtils.requestedLocale(userPreferences.locale)
         fulguris.locale.LocaleUtils.updateLocale(this, requestLocale)
 
-        // One-time cleanup of legacy Fulguris starter bookmarks + seed OTT bookmarks (preserving user bookmarks)
+        // One-time cleanup of ALL legacy Fulguris starter bookmarks + seed OTT bookmarks (preserving user bookmarks)
         val bmPrefs = getSharedPreferences("zerohop_migrations", Context.MODE_PRIVATE)
-        if (!bmPrefs.getBoolean("bookmarks_ott_v280", false)) {
+        if (!bmPrefs.getBoolean("bookmarks_ott_v290", false)) {
             runCatching {
                 val existing = bookmarkModel.getAllBookmarksSorted().blockingGet().orEmpty()
                 existing.forEach { entry ->
                     val u = entry.url.lowercase()
                     val t = entry.title.lowercase()
-                    if (u.contains("fulguris") || u.contains("slions.net") ||
-                        t == "fulguris" || t == "fulguris home"
+                    val f = entry.folder.title.lowercase()
+                    if (u.contains("fulguris") ||
+                        u.contains("slions") ||
+                        u.contains("discord.com/invite/7m4ms5dmze") ||
+                        f == "fulguris" ||
+                        t == "fulguris" ||
+                        t == "fulguris home"
                     ) {
                         bookmarkModel.deleteBookmark(entry).blockingGet()
                     }
@@ -270,7 +275,7 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
                     fulguris.database.Bookmark.Entry("https://www.zee5.com", "ZEE5", 3, fulguris.database.Bookmark.Folder.Root),
                 )
                 ottBookmarks.forEach { bookmarkModel.addBookmarkIfNotExists(it).blockingGet() }
-                bmPrefs.edit().putBoolean("bookmarks_ott_v280", true).apply()
+                bmPrefs.edit().putBoolean("bookmarks_ott_v290", true).apply()
             }
         }
 

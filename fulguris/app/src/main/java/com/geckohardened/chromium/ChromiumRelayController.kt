@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -242,6 +243,12 @@ class ChromiumRelayController private constructor(private val appContext: Contex
     @Volatile
     var activeProfileName: String = ""
 
+    @Volatile
+    var isVideoPlaying: Boolean = false
+        private set
+
+    private val videoPlayingFlow = MutableStateFlow(false)
+
     init {
         val state = settingsStore.loadStoreState()
         val active = state.activeProfile()
@@ -298,6 +305,17 @@ class ChromiumRelayController private constructor(private val appContext: Contex
     fun observeOnMain(onState: (TunnelState) -> Unit): Job {
         return CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             tunnelClient.state.collect { state -> onState(state) }
+        }
+    }
+
+    fun setVideoPlaying(playing: Boolean) {
+        isVideoPlaying = playing
+        videoPlayingFlow.value = playing
+    }
+
+    fun observeVideoPlayingOnMain(onChanged: (Boolean) -> Unit): Job {
+        return CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            videoPlayingFlow.collect { playing -> onChanged(playing) }
         }
     }
 
