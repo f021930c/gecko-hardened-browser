@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.10.0
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.0
 
   build-android:
     name: Build Hardened Fulguris Chromium Browser (.apk)
@@ -187,26 +187,24 @@ jobs:
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.10.0 / Latest)
+      - name: Publish Release (v2.11.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.10.0"
+            TAG_NAME="v2.11.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## ZeroHop v2.10.0 — Continuous Streaming Tunnel Pool, Grace Window & Clean Inline PiP
+          ## ZeroHop v2.11.0 — Multiplexed `/ws/mux` Pool, Single-Write WS Frames & Server DNS Cache
 
-          ### What's New in v2.10.0
-          - **Continuous Streaming Stability (`WssAeadTunnelClient`):**
-            - Added **12s WebSocket keepalive** + **10s status pings** so Pangolin/Cloudflare/mobile NATs never drop active video streams.
-            - Added a **4.5-second streaming grace window** + **150ms instant retry** during transient status hiccups so new video segments don't abort mid-playback (still fails closed on captive portal, auth errors, or prolonged disconnect).
-            - Added a **pre-warmed `/ws/tunnel` WebSocket pool** (up to 3 standby handshaken sockets) for 0-ms CDN segment startup and sharper HD/1080p adaptive bitrate.
-          - **64 KB Streaming Buffers & `TCP_NODELAY`:** Tuned `LoopbackSocks5Server` and `gecko-relay` server (`v2.10.0`) for smoother high-bitrate video.
-          - **ZeroHop Video Polish:** Keeps screen awake (`FLAG_KEEP_SCREEN_ON`) while video is playing, auto-expands **inline videos** to fill the PiP popup cleanly, and toggles the PiP Play/Pause icon live.
-          - **In-Place Update:** Installs directly over `v2.9.0` (`com.geckohardened.chromium`) without uninstalling.
+          ### What's New in v2.11.0
+          - **Multiplexed Encrypted Tunnel (`/ws/mux`):** Carries concurrent video segments and API streams over **2–3 persistent AEAD WebSockets** (round-robin, scaling to 3 while video plays) — eliminating per-stream TLS/WSS handshakes and edge burst throttling without single-socket head-of-line stalls. Bounded per-stream queues + clean `RESET` prevent any slow stream from stalling others, with automatic fallback to `/ws/tunnel` on older servers.
+          - **Single-Write WebSocket Frames (`gecko-relay` `v2.11.0`):** Coalesces WebSocket headers and payloads into a single TCP write with `TCP_NODELAY`, cutting syscall and packet overhead on every video frame.
+          - **Server-Side 45s DNS Cache (`gecko-relay` `v2.11.0`):** Caches CDN IP lookups for 45 seconds (with automatic cache-miss retry on stale IPs and full SSRF IP enforcement on every dial), saving ~20–100 ms per stream.
+          - **Adaptive Video-Aware Fallback Pool:** Scales the `/ws/tunnel` standby pool from 3 → 6 sockets whenever video playback starts and refills immediately on pop.
+          - **In-Place Update:** Installs directly over `v2.10.0` (`com.geckohardened.chromium`) without uninstalling. Update both the Android APK and `gecko-relay` server to activate `/ws/mux`.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |

@@ -264,3 +264,154 @@ func TestEndToEndStatusAndTunnel(t *testing.T) {
 		t.Fatalf("echo mismatch: got %q want %q (err=%v)", string(echoPlain), string(msg), err)
 	}
 }
+
+func TestDNSCacheHitAndEvict(t *testing.T) {
+	c := &hostDNSCache{entries: make(map[string]dnsCacheEntry)}
+	ips := []net.IP{net.ParseIP("1.1.1.1")}
+	c.set("example.com", ips)
+
+	got, ok := c.get("example.com")
+	if !ok || len(got) != 1 || got[0].String() != "1.1.1.1" {
+		t.Fatalf("expected DNS cache hit for example.com, got ok=%v ips=%v", ok, got)
+	}
+	c.evict("example.com")
+	if _, ok := c.get("example.com"); ok {
+		t.Fatal("expected DNS cache miss after evict")
+	}
+}
+
+func TestEndToEndMuxConcurrentStreams(t *testing.T) {
+	echoLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer echoLn.Close()
+	go func() {
+		for {
+			c, aErr := echoLn.Accept()
+			if aErr != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				_, _ = io.Copy(conn, conn)
+			}(c)
+		}
+	}()
+
+	pskHex := "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	pskBytes, _ := hex.DecodeString(pskHex)
+	cfg := &config.Config{
+		ListenAddr:       "127.0.0.1:0",
+		RelayPSK:         pskHex,
+		DialTimeoutSec:   5,
+		AllowPrivateDest: true,
+	}
+	handler, err := NewRelayHandler(cfg, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(handler.Routes())
+	defer srv.Close()
+
+	muxClient := dialTestWS(t, srv.URL, pskBytes, "/ws/mux")
+	defer muxClient.conn.Close()
+
+	clientSalt := make([]byte, 32)
+	_, _ = rand.Read(clientSalt)
+	if err := muxClient.writeMaskedBinary(clientSalt); err != nil {
+		t.Fatal(err)
+	}
+	serverSalt, err := muxClient.readServerBinary()
+	if err != nil || len(serverSalt) != 32 {
+		t.Fatalf("read serverSalt: %v len=%d", err, len(serverSalt))
+	}
+	c2s, s2c, _ := crypto.DeriveSessionKeys(pskBytes, clientSalt, serverSalt)
+	mSend, _ := crypto.NewFrameCipher(c2s)
+	mRecv, _ := crypto.NewFrameCipher(s2c)
+
+	sendMux := func(streamID uint32, ftype byte, payload []byte) {
+		buf := make([]byte, muxHeaderSize+len(payload))
+		binary.BigEndian.PutUint32(buf[0:4], streamID)
+		buf[4] = ftype
+		copy(buf[muxHeaderSize:], payload)
+		sealed, sErr := mSend.Seal(buf)
+		if sErr != nil {
+			t.Fatal(sErr)
+		}
+		if wErr := muxClient.writeMaskedBinary(sealed); wErr != nil {
+			t.Fatal(wErr)
+		}
+	}
+
+	echoPort := uint16(echoLn.Addr().(*net.TCPAddr).Port)
+	hostStr := "127.0.0.1"
+	openPayload := make([]byte, 2+len(hostStr)+2)
+	openPayload[0] = 0x01
+	openPayload[1] = byte(len(hostStr))
+	copy(openPayload[2:], hostStr)
+	binary.BigEndian.PutUint16(openPayload[2+len(hostStr):], echoPort)
+
+	// Open 3 concurrent streams over the single /ws/mux socket
+	for id := uint32(1); id <= 3; id++ {
+		sendMux(id, muxFrameOpen, openPayload)
+	}
+
+	replied := make(map[uint32]bool)
+	for len(replied) < 3 {
+		enc, rErr := muxClient.readServerBinary()
+		if rErr != nil {
+			t.Fatal(rErr)
+		}
+		plain, oErr := mRecv.Open(enc)
+		if oErr != nil {
+			t.Fatal(oErr)
+		}
+		sid := binary.BigEndian.Uint32(plain[0:4])
+		ftype := plain[4]
+		if ftype != muxFrameOpenReply || plain[muxHeaderSize] != 0x00 {
+			t.Fatalf("unexpected open reply for stream %d: type=%d payload=%v", sid, ftype, plain[muxHeaderSize:])
+		}
+		replied[sid] = true
+	}
+
+	// Send distinct data on all 3 streams simultaneously
+	expected := map[uint32]string{
+		1: "stream-one-video-chunk",
+		2: "stream-two-audio-chunk",
+		3: "stream-three-manifest",
+	}
+	for id, body := range expected {
+		sendMux(id, muxFrameData, []byte(body))
+		sendMux(id, muxFrameEOF, nil)
+	}
+
+	gotData := make(map[uint32]string)
+	gotEOF := make(map[uint32]bool)
+	for len(gotEOF) < 3 {
+		enc, rErr := muxClient.readServerBinary()
+		if rErr != nil {
+			t.Fatal(rErr)
+		}
+		plain, oErr := mRecv.Open(enc)
+		if oErr != nil {
+			t.Fatal(oErr)
+		}
+		sid := binary.BigEndian.Uint32(plain[0:4])
+		ftype := plain[4]
+		switch ftype {
+		case muxFrameData:
+			gotData[sid] += string(plain[muxHeaderSize:])
+		case muxFrameEOF:
+			gotEOF[sid] = true
+		default:
+			t.Fatalf("unexpected frame type %d for stream %d", ftype, sid)
+		}
+	}
+
+	for id, want := range expected {
+		if gotData[id] != want {
+			t.Fatalf("stream %d mismatch: got %q want %q", id, gotData[id], want)
+		}
+	}
+}

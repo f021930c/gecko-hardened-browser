@@ -311,6 +311,7 @@ class ChromiumRelayController private constructor(private val appContext: Contex
     fun setVideoPlaying(playing: Boolean) {
         isVideoPlaying = playing
         videoPlayingFlow.value = playing
+        tunnelClient.setVideoStreamingActive(playing)
     }
 
     fun observeVideoPlayingOnMain(onChanged: (Boolean) -> Unit): Job {

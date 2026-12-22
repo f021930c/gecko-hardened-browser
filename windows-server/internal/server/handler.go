@@ -23,9 +23,9 @@ import (
 	"gecko-relay/internal/ws"
 )
 
-const ServerVersion = "2.10.0"
+const ServerVersion = "2.11.0"
 
-// RelayHandler serves /healthz, /ws/status, and /ws/tunnel.
+// RelayHandler serves /healthz, /ws/status, /ws/tunnel, and /ws/mux.
 type RelayHandler struct {
 	cfg           *config.Config
 	psk           []byte
@@ -115,6 +115,7 @@ func (h *RelayHandler) Routes() http.Handler {
 	mux.HandleFunc("/healthz", h.handleHealthz)
 	mux.HandleFunc("/ws/status", h.handleStatusWS)
 	mux.HandleFunc("/ws/tunnel", h.handleTunnelWS)
+	mux.HandleFunc("/ws/mux", h.handleMuxWS)
 	return mux
 }
 

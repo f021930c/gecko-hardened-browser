@@ -9,7 +9,8 @@
   - `http://host[:port][/base]` -> `ws://host[:port][/base]` (permitted **only** for `127.0.0.1` / `localhost` integration tests; rejected in production mode unless `allowCleartextLoopbackTest` is enabled).
 - **Endpoints:**
   - Control & Live Status WebSocket: `<wss_base>/ws/status`
-  - Multiplex-free Data Stream WebSocket (1 WS per SOCKS5 TCP `CONNECT`): `<wss_base>/ws/tunnel`
+  - Multiplexed Data Stream WebSocket (2–3 persistent WS carrying concurrent streams): `<wss_base>/ws/mux`
+  - Legacy Single-Stream Data WebSocket (1 WS per SOCKS5 TCP `CONNECT`, automatic fallback): `<wss_base>/ws/tunnel`
 - **HTTP Upgrade Authentication Headers:**
   1. **User-Configured Edge Headers** (attached verbatim for Pangolin / Cloudflare Zero Trust, e.g., `CF-Access-Client-Id`, `CF-Access-Client-Secret`, `P-Access-Token`, `Authorization`).
   2. **Origin Pre-Auth Proof (Blocks unauthorized WebSocket upgrades before crypto state allocation):**
@@ -101,5 +102,27 @@ After the 32-byte salt exchange, `/ws/tunnel` carries a single TCP stream format
      - `0x04` = Remote DNS resolution failed
 3. **Bidirectional Data Relay (Encrypted Frames `seq >= 1`):**
    - Plaintext inside each AEAD frame is `[frame_type (1B)] || [payload]`:
-     - `0x00`: Raw TCP data chunk (`1..32768` bytes).
+     - `0x00`: Raw TCP data chunk (`1..65536` bytes).
      - `0x01`: Clean EOF / half-close (`0` payload bytes), followed by normal WebSocket close (`1000`).
+
+---
+
+## 5. `/ws/mux` Multiplexed Stream Protocol (Inside AEAD Frames)
+
+After the identical HMAC upgrade check (`GET\n/ws/mux\n<ts>\n<nonce>`) and 32-byte salt exchange (Section 2), `/ws/mux` carries multiple concurrent TCP streams over a single persistent AEAD WebSocket. Both sides serialize `Seal()` + `WriteBinary()` under a single send mutex so AEAD `seq` numbers hit the wire in strict monotonic order.
+
+- **Plaintext Frame Layout (all frames `seq >= 0`):**
+  ```text
+  +------------------------+-----------------+---------------------------+
+  | stream_id (4B uint32BE)| frame_type (1B) | payload (0..65536 bytes)  |
+  +------------------------+-----------------+---------------------------+
+  ```
+  - `stream_id`: Client-assigned monotonically increasing `uint32` (`1..2^31-1`; `0` reserved for `PING`).
+  - `frame_type`:
+    - `0x00` (`DATA`): Bidirectional raw TCP payload chunk (`1..65536` bytes).
+    - `0x01` (`OPEN`, Client -> Server): Payload is identical to `/ws/tunnel` Connect Request (`[cmd=0x01 (1B)][host_len (1B)][host][port (2B BE)]`).
+    - `0x02` (`OPEN_REPLY`, Server -> Client): Payload is identical to `/ws/tunnel` Connect Reply (`[status (1B)][msg_len (2B BE)][msg]`).
+    - `0x03` (`EOF`, Bidirectional): Clean half-close (`0` payload bytes).
+    - `0x04` (`RESET`, Bidirectional): Abrupt stream teardown / backpressure abort (`0` payload bytes); closes only `stream_id` without tearing down the shared WebSocket.
+    - `0x05` (`PING`, Bidirectional, `stream_id = 0`, `0` payload bytes): Optional keepalive echo.
+- **Backward Compatibility:** Clients probe `/ws/mux` first and automatically fall back to `/ws/tunnel` if an older server responds with HTTP `404` / `405` / `501`.

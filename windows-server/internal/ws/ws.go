@@ -28,10 +28,11 @@ const (
 
 // Conn is a lightweight, thread-safe RFC 6455 WebSocket server connection.
 type Conn struct {
-	raw     net.Conn
-	br      *bufio.Reader
-	writeMu sync.Mutex
-	closed  bool
+	raw      net.Conn
+	br       *bufio.Reader
+	writeMu  sync.Mutex
+	writeBuf []byte
+	closed   bool
 }
 
 // Upgrade performs an RFC 6455 HTTP -> WebSocket server handshake.
@@ -59,6 +60,9 @@ func Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, error) {
 	rawConn, rw, err := hj.Hijack()
 	if err != nil {
 		return nil, err
+	}
+	if tcpConn, ok := rawConn.(*net.TCPConn); ok {
+		_ = tcpConn.SetNoDelay(true)
 	}
 
 	sum := sha1.Sum([]byte(key + wsGUID))
@@ -225,13 +229,23 @@ func (c *Conn) writeFrame(opcode byte, payload []byte) error {
 		binary.BigEndian.PutUint64(hdr[2:10], uint64(n))
 		hdrLen = 10
 	}
-	if _, err := c.raw.Write(hdr[:hdrLen]); err != nil {
-		return err
-	}
-	if n > 0 {
-		if _, err := c.raw.Write(payload); err != nil {
-			return err
+
+	// Coalesce WS header + payload into a single Write call so TCP_NODELAY
+	// never splits a frame into two separate TCP packets.
+	total := hdrLen + n
+	var frame []byte
+	if total <= 128*1024 {
+		if cap(c.writeBuf) < total {
+			c.writeBuf = make([]byte, total)
 		}
+		frame = c.writeBuf[:total]
+	} else {
+		frame = make([]byte, total)
 	}
-	return nil
+	copy(frame, hdr[:hdrLen])
+	if n > 0 {
+		copy(frame[hdrLen:], payload)
+	}
+	_, err := c.raw.Write(frame)
+	return err
 }
