@@ -196,6 +196,7 @@ class LoopbackSocks5Server(
             // 5. Connected! Remove handshake read timeout and bridge bidirectionally
             telemetry.lastStreamEvent.set("OK -> $targetHost:$targetPort")
             sock.soTimeout = 0
+            runCatching { sock.tcpNoDelay = true }
             writeSocksReply(output, 0x00)
 
             telemetry.activeLocalStreams.incrementAndGet()
@@ -214,7 +215,7 @@ class LoopbackSocks5Server(
                         }
                     }
 
-                    val buf = ByteArray(16 * 1024)
+                    val buf = ByteArray(64 * 1024)
                     try {
                         while (true) {
                             val n = try {

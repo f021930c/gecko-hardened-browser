@@ -23,7 +23,7 @@ import (
 	"gecko-relay/internal/ws"
 )
 
-const ServerVersion = "2.9.0"
+const ServerVersion = "2.10.0"
 
 // RelayHandler serves /healthz, /ws/status, and /ws/tunnel.
 type RelayHandler struct {
@@ -372,10 +372,13 @@ func (h *RelayHandler) handleTunnelWS(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// Remote TCP -> Client WS
+	if tcpConn, ok := targetConn.(*net.TCPConn); ok {
+		_ = tcpConn.SetNoDelay(true)
+	}
 	go func() {
 		defer wg.Done()
 		defer cancel()
-		buf := make([]byte, 1+32*1024)
+		buf := make([]byte, 1+64*1024)
 		for {
 			buf[0] = 0x00
 			n, rErr := targetConn.Read(buf[1:])

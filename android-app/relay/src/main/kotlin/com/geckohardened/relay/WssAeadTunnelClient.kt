@@ -109,9 +109,26 @@ class WssAeadTunnelClient {
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
-        .pingInterval(20, TimeUnit.SECONDS)
+        .pingInterval(12, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
+
+    private class PreparedTunnel(
+        val ws: WebSocket,
+        val sendCipher: FrameCipher,
+        val recvCipher: FrameCipher,
+        val rawFrames: Channel<ByteArray>,
+        val createdAtMs: Long,
+    ) {
+        fun closeQuietly() {
+            rawFrames.close()
+            runCatching { ws.close(1000, "pool evicted") }
+        }
+    }
+
+    private val tunnelPool = java.util.concurrent.ConcurrentLinkedDeque<PreparedTunnel>()
+    private val lastConnectedAtMs = java.util.concurrent.atomic.AtomicLong(0L)
+    private val fatalBlockActive = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val _state = MutableStateFlow<TunnelState>(TunnelState.Unconfigured)
     val state: StateFlow<TunnelState> = _state.asStateFlow()
@@ -129,14 +146,40 @@ class WssAeadTunnelClient {
 
     fun isReadyForTraffic(): Boolean {
         val cfg = activeConfig ?: return false
-        if (!cfg.isComplete() || captivePortalDetected) return false
-        return _state.value is TunnelState.Connected
+        if (!cfg.isComplete() || captivePortalDetected || fatalBlockActive.get()) return false
+        if (_state.value is TunnelState.Connected) return true
+        // 4.5s grace window during transient status-ping / mobile handoffs so active video chunks don't abort
+        val lastOk = lastConnectedAtMs.get()
+        return lastOk > 0L && (System.currentTimeMillis() - lastOk) <= 4_500L
+    }
+
+    private fun clearTunnelPool() {
+        while (true) {
+            val item = tunnelPool.pollFirst() ?: break
+            item.closeQuietly()
+        }
+    }
+
+    private fun warmTunnelPoolAsync(cfg: TunnelEndpointConfig) {
+        scope.launch {
+            if (!cfg.isComplete() || captivePortalDetected || fatalBlockActive.get()) return@launch
+            while (tunnelPool.size < 3 && activeConfig == cfg && !captivePortalDetected) {
+                val prep = runCatching { dialPreparedTunnel(cfg) }.getOrNull() ?: break
+                if (activeConfig != cfg || captivePortalDetected) {
+                    prep.closeQuietly()
+                    break
+                }
+                tunnelPool.addLast(prep)
+            }
+        }
     }
 
     fun notifyCaptivePortal(isCaptive: Boolean) {
         val changed = (captivePortalDetected != isCaptive)
         captivePortalDetected = isCaptive
         if (isCaptive) {
+            fatalBlockActive.set(true)
+            clearTunnelPool()
             statusLoopJob?.cancel()
             runCatching { activeStatusWs?.close(1000, "captive portal") }
             activeStatusWs = null
@@ -172,6 +215,9 @@ class WssAeadTunnelClient {
 
     @Synchronized
     fun reconnectNow() {
+        clearTunnelPool()
+        fatalBlockActive.set(false)
+        lastConnectedAtMs.set(0L)
         statusLoopJob?.cancel()
         runCatching { activeStatusWs?.close(1000, "reconfiguring") }
         activeStatusWs = null
@@ -199,6 +245,8 @@ class WssAeadTunnelClient {
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (e: TunnelHttpException) {
+                    fatalBlockActive.set(true)
+                    clearTunnelPool()
                     _state.value = TunnelState.Blocked(
                         reason = e.userMessage,
                         httpCode = e.httpCode,
@@ -211,7 +259,7 @@ class WssAeadTunnelClient {
                     )
                 }
                 val backoffMs = if (attempt == 1) {
-                    300L // Instant 300ms fast-reconnect on transient mobile network handoff
+                    150L // Instant 150ms fast-reconnect on transient mobile network handoff
                 } else {
                     minOf(15_000L, 1_000L * (1L shl minOf(attempt - 2, 4)))
                 }
@@ -286,6 +334,8 @@ class WssAeadTunnelClient {
                 val tzName = pongJson.optString("timezone", "").trim()
                 val tzOffset = if (pongJson.has("tz_offset_min")) pongJson.optInt("tz_offset_min") else null
 
+                lastConnectedAtMs.set(System.currentTimeMillis())
+                fatalBlockActive.set(false)
                 _state.value = TunnelState.Connected(
                     serverUrl = cfg.serverUrl,
                     rttMs = rtt,
@@ -296,29 +346,16 @@ class WssAeadTunnelClient {
                     serverTimezone = tzName,
                     serverTzOffsetMin = tzOffset,
                 )
+                warmTunnelPoolAsync(cfg)
 
-                delay(18_000L)
+                delay(10_000L)
             }
         } finally {
             runCatching { ws.close(1000, "closing status loop") }
         }
     }
 
-    /**
-     * Opens an authenticated, end-to-end AES-256-GCM encrypted TCP stream over /ws/tunnel.
-     * Uses a single strictly ordered frame channel so fast server responses never race the handshake.
-     */
-    suspend fun openStream(targetHost: String, targetPort: Int): TunnelStream {
-        val cfg = activeConfig ?: throw IOException("Tunnel URL not configured")
-        if (!isReadyForTraffic()) {
-            throw IOException("Tunnel not connected — blocking stream fail-closed")
-        }
-        val hostBytes = targetHost.toByteArray(Charsets.UTF_8)
-        require(hostBytes.isNotEmpty() && hostBytes.size <= 255) {
-            "Invalid target host length (${hostBytes.size})"
-        }
-        require(targetPort in 1..65535) { "Invalid target port $targetPort" }
-
+    private suspend fun dialPreparedTunnel(cfg: TunnelEndpointConfig): PreparedTunnel {
         val psk = cfg.pskBytes()
         val request = buildAuthenticatedRequest(cfg, psk, "/ws/tunnel")
 
@@ -352,7 +389,6 @@ class WssAeadTunnelClient {
         try {
             withTimeout(15_000L) { openSignal.receive() }
 
-            // 1. 32-byte salt exchange (Frame 0)
             val clientSalt = ByteArray(AeadProtocol.SALT_SIZE).also { rng.nextBytes(it) }
             if (!ws.send(clientSalt.toByteString())) {
                 throw IOException("Failed sending client salt")
@@ -363,10 +399,58 @@ class WssAeadTunnelClient {
             }
 
             val keys = AeadProtocol.deriveSessionKeys(psk, clientSalt, serverSalt)
-            val sendCipher = FrameCipher(keys.clientToServerKey)
-            val recvCipher = FrameCipher(keys.serverToClientKey)
+            return PreparedTunnel(
+                ws = ws,
+                sendCipher = FrameCipher(keys.clientToServerKey),
+                recvCipher = FrameCipher(keys.serverToClientKey),
+                rawFrames = rawFrames,
+                createdAtMs = System.currentTimeMillis(),
+            )
+        } catch (e: Exception) {
+            rawFrames.close()
+            runCatching { ws.close(1000, "handshake failed") }
+            throw e
+        }
+    }
 
-            // 2. Send encrypted Connect Request (seq = 0)
+    /**
+     * Opens an authenticated, end-to-end AES-256-GCM encrypted TCP stream over /ws/tunnel.
+     * Uses a pre-warmed /ws/tunnel pool when available for 0-ms handshake startup.
+     */
+    suspend fun openStream(targetHost: String, targetPort: Int): TunnelStream {
+        val cfg = activeConfig ?: throw IOException("Tunnel URL not configured")
+        if (!isReadyForTraffic()) {
+            throw IOException("Tunnel not connected — blocking stream fail-closed")
+        }
+        val hostBytes = targetHost.toByteArray(Charsets.UTF_8)
+        require(hostBytes.isNotEmpty() && hostBytes.size <= 255) {
+            "Invalid target host length (${hostBytes.size})"
+        }
+        require(targetPort in 1..65535) { "Invalid target port $targetPort" }
+
+        var prep: PreparedTunnel? = null
+        val now = System.currentTimeMillis()
+        while (true) {
+            val candidate = tunnelPool.pollFirst() ?: break
+            if (!candidate.rawFrames.isClosedForReceive && (now - candidate.createdAtMs) <= 18_000L) {
+                prep = candidate
+                break
+            } else {
+                candidate.closeQuietly()
+            }
+        }
+        if (prep == null) {
+            prep = dialPreparedTunnel(cfg)
+        }
+        warmTunnelPoolAsync(cfg)
+
+        val ws = prep.ws
+        val sendCipher = prep.sendCipher
+        val recvCipher = prep.recvCipher
+        val rawFrames = prep.rawFrames
+
+        try {
+            // Send encrypted Connect Request (seq = 0)
             val reqPlain = ByteArray(2 + hostBytes.size + 2)
             reqPlain[0] = 0x01 // TCP CONNECT
             reqPlain[1] = hostBytes.size.toByte()
@@ -377,7 +461,7 @@ class WssAeadTunnelClient {
                 throw IOException("Failed sending encrypted connect request")
             }
 
-            // 3. Read encrypted Server Connect Reply (seq = 0)
+            // Read encrypted Server Connect Reply (seq = 0)
             val encReply = withTimeout(20_000L) { rawFrames.receive() }
             val repPlain = recvCipher.open(encReply)
             if (repPlain.size < 3) {
@@ -397,7 +481,7 @@ class WssAeadTunnelClient {
             return TunnelStream(ws, sendCipher, recvCipher, rawFrames)
         } catch (e: Exception) {
             rawFrames.close()
-            runCatching { ws.close(1000, "handshake failed") }
+            runCatching { ws.close(1000, "stream setup failed") }
             throw e
         }
     }

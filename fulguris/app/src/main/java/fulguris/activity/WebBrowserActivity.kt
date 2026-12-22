@@ -366,6 +366,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             }
         }
         val videoJob = relay.observeVideoPlayingOnMain { playing ->
+            if (playing) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                pipPaused = false
+            } else {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
             updateAutoPipParams(playing)
         }
         lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
@@ -3873,13 +3879,18 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Requires API 26 (Android 8.0) or higher.
      */
     private var pipReceiverRegistered = false
+    private var pipPaused = false
     private val pipActionReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != ACTION_PIP_CONTROL) return
             val cmd = intent.getIntExtra(EXTRA_PIP_CMD, 0)
             val js = when (cmd) {
                 PIP_CMD_REWIND -> "document.querySelectorAll('video').forEach(function(v){try{v.currentTime=Math.max(0,v.currentTime-10);}catch(_){}});"
-                PIP_CMD_PLAY_PAUSE -> "document.querySelectorAll('video').forEach(function(v){try{if(v.paused){v.play();}else{v.pause();}}catch(_){}});"
+                PIP_CMD_PLAY_PAUSE -> {
+                    pipPaused = !pipPaused
+                    updateAutoPipParams(com.geckohardened.chromium.ChromiumRelayController.get(this@WebBrowserActivity).isVideoPlaying)
+                    "document.querySelectorAll('video').forEach(function(v){try{if(v.paused){v.play();}else{v.pause();}}catch(_){}});"
+                }
                 PIP_CMD_FORWARD -> "document.querySelectorAll('video').forEach(function(v){try{v.currentTime=v.currentTime+10;}catch(_){}});"
                 else -> return
             }
@@ -3903,9 +3914,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 pi,
             )
         }
+        val playPauseIcon = if (pipPaused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause
+        val playPauseLabel = if (pipPaused) "Play" else "Pause"
         return listOf(
             makeAction(4711, PIP_CMD_REWIND, android.R.drawable.ic_media_rew, "Rewind 10s"),
-            makeAction(4712, PIP_CMD_PLAY_PAUSE, android.R.drawable.ic_media_play, "Play / Pause"),
+            makeAction(4712, PIP_CMD_PLAY_PAUSE, playPauseIcon, playPauseLabel),
             makeAction(4713, PIP_CMD_FORWARD, android.R.drawable.ic_media_ff, "Forward 10s"),
         )
     }
@@ -4090,11 +4103,47 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             // Hide toolbars and ZeroHop top bar for clean video-only PiP
             iBinding.relayHeaderBar.isVisible = false
             iBinding.toolbarInclude.toolbar.isVisible = false
+            if (customView == null) {
+                tabsManager.currentTab?.webView?.evaluateJavascript(
+                    """
+                    (function(){
+                      try{
+                        var vids=document.querySelectorAll('video');
+                        for(var i=0;i<vids.length;i++){
+                          var v=vids[i];
+                          if(!v.paused&&!v.ended&&(v.videoWidth>0||v.clientWidth>0)){
+                            v.dataset.zhPrevStyle=v.getAttribute('style')||'';
+                            v.style.cssText='position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;z-index:2147483647!important;background:#000!important;object-fit:contain!important;';
+                            break;
+                          }
+                        }
+                      }catch(_){}
+                    })();
+                    """.trimIndent(),
+                    null,
+                )
+            }
             //iBinding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         } else {
             // Restore UI when exiting PiP
             iBinding.relayHeaderBar.isVisible = true
             iBinding.toolbarInclude.toolbar.isVisible = true
+            tabsManager.currentTab?.webView?.evaluateJavascript(
+                """
+                (function(){
+                  try{
+                    document.querySelectorAll('video').forEach(function(v){
+                      if('zhPrevStyle' in v.dataset){
+                        if(v.dataset.zhPrevStyle){v.setAttribute('style',v.dataset.zhPrevStyle);}
+                        else{v.removeAttribute('style');}
+                        delete v.dataset.zhPrevStyle;
+                      }
+                    });
+                  }catch(_){}
+                })();
+                """.trimIndent(),
+                null,
+            )
             //iBinding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED)
             // Clear auto-enter so pressing Home doesn't re-enter PiP
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
