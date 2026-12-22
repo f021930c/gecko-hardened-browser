@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.7.0
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.8.0
 
   build-android:
     name: Build Hardened Fulguris Chromium Browser (.apk)
@@ -187,22 +187,25 @@ jobs:
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.7.0 / Latest)
+      - name: Publish Release (v2.8.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.7.0"
+            TAG_NAME="v2.8.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## ZeroHop v2.7.0 — Rebranded Chromium Browser, OTT Speed Dial & Multi-Tunnel Profiles
+          ## ZeroHop v2.8.0 — Popup Video Player (PiP + Controls) & OTT Bookmarks Cleanup
 
-          ### What's New in v2.7.0
-          - **Rebranded to `ZeroHop`:** New app name and custom dark-shield adaptive launcher icon (`com.geckohardened.chromium`, installs directly over `v2.6.0` in place).
-          - **Clean OTT New Tab Page:** Removed default starter bookmarks and replaced the New Tab page with a sleek dark-mode Speed Dial featuring **JioHotstar**, **SonyLIV**, **FanCode**, and **ZEE5** with custom icons + search bar.
-          - **Multiple Tunnel Profiles:** Save multiple named tunnel servers (**+ Add Tunnel**, **Edit**, **Delete**, **1-tap switch**) — automatically remembers and reconnects to your last used tunnel on restart.
+          ### What's New in v2.8.0
+          - **Popup Video Player (Picture-in-Picture):**
+            - **1-Tap `PiP` Button** in the top bar pops out any playing video into a floating window over other apps.
+            - **Popup Controls:** **Rewind 10s**, **Play / Pause**, and **Forward 10s** buttons directly on the floating popup window.
+            - **Auto-PiP & Clean Frame:** Automatically enters PiP on Home/app-switch during fullscreen video and hides the top ZeroHop/browser bars while in popup mode.
+          - **Bookmarks Cleanup + OTT Bookmarks:** One-time migration removes legacy `Fulguris` / `Fulguris Home` starter bookmarks and adds **JioHotstar**, **SonyLIV**, **FanCode**, and **ZEE5** into your Bookmarks drawer while keeping any custom bookmarks you added.
+          - **In-Place Update:** Installs directly over `v2.7.0` (`com.geckohardened.chromium`) without uninstalling.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |

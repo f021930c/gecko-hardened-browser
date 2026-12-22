@@ -98,6 +98,19 @@
                     </LinearLayout>
 
                     <Button
+                        android:id="@+id/btnRelayPip"
+                        style="?attr/borderlessButtonStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="7dp"
+                        android:text="PiP"
+                        android:textAllCaps="false"
+                        android:textColor="#34D399"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+
+                    <Button
                         android:id="@+id/btnRelayAudit"
                         style="?attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"

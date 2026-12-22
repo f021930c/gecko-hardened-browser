@@ -249,9 +249,29 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
         val requestLocale = fulguris.locale.LocaleUtils.requestedLocale(userPreferences.locale)
         fulguris.locale.LocaleUtils.updateLocale(this, requestLocale)
 
-        // Keep bookmarks clean on first launch (OTT speed-dial tiles live on New Tab homepage.html)
-        if (bookmarkModel.count() == 0L) {
-            Timber.d("Skipping default asset bookmarks for ZeroHop clean New Tab")
+        // One-time cleanup of legacy Fulguris starter bookmarks + seed OTT bookmarks (preserving user bookmarks)
+        val bmPrefs = getSharedPreferences("zerohop_migrations", Context.MODE_PRIVATE)
+        if (!bmPrefs.getBoolean("bookmarks_ott_v280", false)) {
+            runCatching {
+                val existing = bookmarkModel.getAllBookmarksSorted().blockingGet().orEmpty()
+                existing.forEach { entry ->
+                    val u = entry.url.lowercase()
+                    val t = entry.title.lowercase()
+                    if (u.contains("fulguris") || u.contains("slions.net") ||
+                        t == "fulguris" || t == "fulguris home"
+                    ) {
+                        bookmarkModel.deleteBookmark(entry).blockingGet()
+                    }
+                }
+                val ottBookmarks = listOf(
+                    fulguris.database.Bookmark.Entry("https://www.hotstar.com/in", "JioHotstar", 0, fulguris.database.Bookmark.Folder.Root),
+                    fulguris.database.Bookmark.Entry("https://www.sonyliv.com", "SonyLIV", 1, fulguris.database.Bookmark.Folder.Root),
+                    fulguris.database.Bookmark.Entry("https://www.fancode.com", "FanCode", 2, fulguris.database.Bookmark.Folder.Root),
+                    fulguris.database.Bookmark.Entry("https://www.zee5.com", "ZEE5", 3, fulguris.database.Bookmark.Folder.Root),
+                )
+                ottBookmarks.forEach { bookmarkModel.addBookmarkIfNotExists(it).blockingGet() }
+                bmPrefs.edit().putBoolean("bookmarks_ott_v280", true).apply()
+            }
         }
 
         if (BuildConfig.DEBUG) {

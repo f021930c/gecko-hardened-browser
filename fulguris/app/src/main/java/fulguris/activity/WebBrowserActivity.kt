@@ -331,6 +331,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         iBinding.btnRelayTunnel.setOnClickListener {
             com.geckohardened.chromium.ChromiumDialogs.showTunnelSettings(this)
         }
+        iBinding.btnRelayPip.setOnClickListener {
+            enterPipMode()
+        }
         iBinding.btnRelayAudit.setOnClickListener {
             com.geckohardened.chromium.ChromiumDialogs.showAudit(this) { url ->
                 tabsManager.currentTab?.loadUrl(url)
@@ -365,6 +368,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
                 job.cancel()
+                if (pipReceiverRegistered) {
+                    runCatching { unregisterReceiver(pipActionReceiver) }
+                    pipReceiverRegistered = false
+                }
             }
         })
     }
@@ -3861,12 +3868,60 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Video playback continues even when switching tabs or backgrounding the app.
      * Requires API 26 (Android 8.0) or higher.
      */
+    private var pipReceiverRegistered = false
+    private val pipActionReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_PIP_CONTROL) return
+            val cmd = intent.getIntExtra(EXTRA_PIP_CMD, 0)
+            val js = when (cmd) {
+                PIP_CMD_REWIND -> "document.querySelectorAll('video').forEach(function(v){try{v.currentTime=Math.max(0,v.currentTime-10);}catch(_){}});"
+                PIP_CMD_PLAY_PAUSE -> "document.querySelectorAll('video').forEach(function(v){try{if(v.paused){v.play();}else{v.pause();}}catch(_){}});"
+                PIP_CMD_FORWARD -> "document.querySelectorAll('video').forEach(function(v){try{v.currentTime=v.currentTime+10;}catch(_){}});"
+                else -> return
+            }
+            tabsManager.currentTab?.webView?.evaluateJavascript(js, null)
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun buildPipRemoteActions(): List<android.app.RemoteAction> {
+        fun makeAction(reqCode: Int, cmd: Int, iconRes: Int, title: String): android.app.RemoteAction {
+            val pi = android.app.PendingIntent.getBroadcast(
+                this,
+                reqCode,
+                Intent(ACTION_PIP_CONTROL).setPackage(packageName).putExtra(EXTRA_PIP_CMD, cmd),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+            )
+            return android.app.RemoteAction(
+                android.graphics.drawable.Icon.createWithResource(this, iconRes),
+                title,
+                title,
+                pi,
+            )
+        }
+        return listOf(
+            makeAction(4711, PIP_CMD_REWIND, android.R.drawable.ic_media_rew, "Rewind 10s"),
+            makeAction(4712, PIP_CMD_PLAY_PAUSE, android.R.drawable.ic_media_play, "Play / Pause"),
+            makeAction(4713, PIP_CMD_FORWARD, android.R.drawable.ic_media_ff, "Forward 10s"),
+        )
+    }
+
     private fun enterPipMode() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             try {
+                if (!pipReceiverRegistered) {
+                    val filter = android.content.IntentFilter(ACTION_PIP_CONTROL)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        registerReceiver(pipActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                    } else {
+                        registerReceiver(pipActionReceiver, filter)
+                    }
+                    pipReceiverRegistered = true
+                }
                 isPipRequested = true
                 val builder = android.app.PictureInPictureParams.Builder()
                     .setAspectRatio(android.util.Rational(16, 9))
+                    .setActions(buildPipRemoteActions())
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                     builder.setAutoEnterEnabled(true)
                     builder.setSeamlessResizeEnabled(true)
@@ -4012,11 +4067,13 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         isPipRequested = false
         if (isInPictureInPictureMode) {
-            // Hide toolbars and other UI for PiP
+            // Hide toolbars and ZeroHop top bar for clean video-only PiP
+            iBinding.relayHeaderBar.isVisible = false
             iBinding.toolbarInclude.toolbar.isVisible = false
             //iBinding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         } else {
             // Restore UI when exiting PiP
+            iBinding.relayHeaderBar.isVisible = true
             iBinding.toolbarInclude.toolbar.isVisible = true
             //iBinding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED)
             // Clear auto-enter so pressing Home doesn't re-enter PiP
@@ -5899,6 +5956,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     }
 
     companion object {
+        private const val ACTION_PIP_CONTROL = "com.geckohardened.chromium.PIP_CONTROL"
+        private const val EXTRA_PIP_CMD = "cmd"
+        private const val PIP_CMD_REWIND = 1
+        private const val PIP_CMD_PLAY_PAUSE = 2
+        private const val PIP_CMD_FORWARD = 3
 
         private const val TAG = "BrowserActivity"
 
