@@ -214,8 +214,13 @@ class WebPageClient(
             return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
         }
 
+        // Never let AdBlock break OTT streaming/DRM/ad-stitcher endpoints (prevents Hotstar ERR_PB_1442)
+        val curHost = runCatching { Uri.parse(currentUrl).host?.lowercase() ?: "" }.getOrDefault("")
+        val isOttStreaming = listOf("hotstar.com", "hotstarext.com", "jiocinema.com", "jio.com", "sonyliv.com", "zee5.com", "fancode.com")
+            .any { d -> host == d || host.endsWith(".$d") || curHost == d || curHost.endsWith(".$d") }
+
         // First, check if ad blocker blocks this request (returns dummy response if blocked, null if not)
-        val response = adBlock.shouldBlock(request, currentUrl)
+        val response = if (isOttStreaming) null else adBlock.shouldBlock(request, currentUrl)
         val wasBlocked = response != null
 
         val url = request.url.toString()

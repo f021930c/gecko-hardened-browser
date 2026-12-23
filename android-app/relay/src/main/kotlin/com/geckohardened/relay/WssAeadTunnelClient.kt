@@ -44,7 +44,9 @@ private const val MUX_FRAME_OPEN_REPLY: Byte = 0x02
 private const val MUX_FRAME_EOF: Byte = 0x03
 private const val MUX_FRAME_RESET: Byte = 0x04
 private const val MUX_FRAME_PING: Byte = 0x05
+private const val MUX_FRAME_WINDOW: Byte = 0x06
 private const val MUX_HEADER_SIZE = 5
+private const val MUX_WINDOW_UPDATE_THRESHOLD = 1024 * 1024 // 1 MiB credit replenish (4 MiB server window)
 
 /**
  * Bidirectional encrypted TCP stream carried over either a multiplexed /ws/mux socket
@@ -134,7 +136,9 @@ internal class MuxConnection(
 ) {
     internal class StreamState {
         val openReply = CompletableDeferred<ByteArray>()
-        val incoming = Channel<ByteArray>(capacity = 256)
+        // Bounded to ~4 MiB by server-side per-stream credit window (MUX_FRAME_WINDOW),
+        // so video segments never overflow or trigger spurious RESETs.
+        val incoming = Channel<ByteArray>(capacity = Channel.UNLIMITED)
     }
 
     private val sendLock = Any()
@@ -166,12 +170,7 @@ internal class MuxConnection(
                 val st = streams[streamId] ?: return
                 if (plain.size > MUX_HEADER_SIZE) {
                     val chunk = plain.copyOfRange(MUX_HEADER_SIZE, plain.size)
-                    if (!st.incoming.trySend(chunk).isSuccess) {
-                        // Local consumer stalled beyond 256-chunk buffer: reset only this stream
-                        streams.remove(streamId)
-                        st.incoming.close(IOException("Local stream receive buffer overflow"))
-                        runCatching { sendFrame(streamId, MUX_FRAME_RESET) }
-                    }
+                    st.incoming.trySend(chunk)
                 }
             }
             MUX_FRAME_EOF -> {
@@ -286,6 +285,7 @@ internal class MuxTunnelStream(
 ) : TunnelStream {
     private val closed = AtomicBoolean(false)
     private val eofSent = AtomicBoolean(false)
+    private var consumedBytes = 0
 
     override fun sendData(buf: ByteArray, offset: Int, len: Int) {
         if (len <= 0 || closed.get()) return
@@ -306,7 +306,19 @@ internal class MuxTunnelStream(
             if (cause != null) throw cause
             return null
         }
-        return res.getOrNull()
+        val chunk = res.getOrNull() ?: return null
+        consumedBytes += chunk.size
+        if (consumedBytes >= MUX_WINDOW_UPDATE_THRESHOLD && !closed.get() && mux.isAlive()) {
+            val delta = consumedBytes
+            consumedBytes = 0
+            val winBuf = ByteArray(4)
+            winBuf[0] = (delta ushr 24).toByte()
+            winBuf[1] = (delta ushr 16).toByte()
+            winBuf[2] = (delta ushr 8).toByte()
+            winBuf[3] = delta.toByte()
+            runCatching { mux.sendFrame(streamId, MUX_FRAME_WINDOW, winBuf, 0, 4) }
+        }
+        return chunk
     }
 
     override fun sendEof() {

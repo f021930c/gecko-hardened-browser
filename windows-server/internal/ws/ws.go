@@ -28,11 +28,12 @@ const (
 
 // Conn is a lightweight, thread-safe RFC 6455 WebSocket server connection.
 type Conn struct {
-	raw      net.Conn
-	br       *bufio.Reader
-	writeMu  sync.Mutex
-	writeBuf []byte
-	closed   bool
+	raw             net.Conn
+	br              *bufio.Reader
+	writeMu         sync.Mutex
+	writeBuf        []byte
+	readIdleTimeout time.Duration
+	closed          bool
 }
 
 // Upgrade performs an RFC 6455 HTTP -> WebSocket server handshake.
@@ -98,12 +99,22 @@ func (c *Conn) SetReadDeadline(t time.Time) error {
 	return c.raw.SetReadDeadline(t)
 }
 
+// SetReadIdleTimeout refreshes the underlying TCP read deadline on every incoming
+// WebSocket frame (including RFC 6455 Ping/Pong) so download-only streams never
+// spuriously time out while the peer is still pinging.
+func (c *Conn) SetReadIdleTimeout(d time.Duration) {
+	c.readIdleTimeout = d
+}
+
 // ReadBinary reads the next complete data message (assembling continuations and answering Ping frames).
 func (c *Conn) ReadBinary() ([]byte, error) {
 	var msgBuf []byte
 	inFragment := false
 
 	for {
+		if c.readIdleTimeout > 0 {
+			_ = c.raw.SetReadDeadline(time.Now().Add(c.readIdleTimeout))
+		}
 		var hdr [2]byte
 		if _, err := io.ReadFull(c.br, hdr[:]); err != nil {
 			return nil, err

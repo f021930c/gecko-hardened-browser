@@ -125,4 +125,5 @@ After the identical HMAC upgrade check (`GET\n/ws/mux\n<ts>\n<nonce>`) and 32-by
     - `0x03` (`EOF`, Bidirectional): Clean half-close (`0` payload bytes).
     - `0x04` (`RESET`, Bidirectional): Abrupt stream teardown / backpressure abort (`0` payload bytes); closes only `stream_id` without tearing down the shared WebSocket.
     - `0x05` (`PING`, Bidirectional, `stream_id = 0`, `0` payload bytes): Optional keepalive echo.
+    - `0x06` (`WINDOW_UPDATE`, Client -> Server, `4`-byte `uint32BE` delta bytes): Per-stream credit replenishment. Each stream starts with a `4 MiB` server->client send window; the client sends `WINDOW_UPDATE` every `1 MiB` consumed so high-bitrate video segments never overflow local buffers or trigger spurious `RESET`s.
 - **Backward Compatibility:** Clients probe `/ws/mux` first and automatically fall back to `/ws/tunnel` if an older server responds with HTTP `404` / `405` / `501`.

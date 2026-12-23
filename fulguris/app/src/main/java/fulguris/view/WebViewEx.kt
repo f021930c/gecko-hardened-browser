@@ -58,6 +58,83 @@ class WebViewEx : WebView {
         addJavascriptInterface(NestedScrollBridge(), NESTED_SCROLL_JS_INTERFACE)
         addJavascriptInterface(BlobDownloadBridge(), BLOB_JS_INTERFACE)
         addJavascriptInterface(ZeroHopMediaBridge(), "__zeroHopMedia")
+        installDocumentStartHardening()
+    }
+
+    private fun installDocumentStartHardening() {
+        runCatching {
+            if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                return
+            }
+            val relay = com.geckohardened.chromium.ChromiumRelayController.get(context)
+            val tz = relay.exitTimezone.ifBlank { "Asia/Kolkata" }
+            val offset = relay.exitOffsetMin
+            val script = """
+                (function() {
+                  if (window.__zeroHopHardened) return;
+                  window.__zeroHopHardened = true;
+                  try {
+                    ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection"].forEach(function(k) {
+                      if (k in window) {
+                        Object.defineProperty(window, k, {
+                          value: function() { throw new Error("WebRTC disabled for leak protection"); },
+                          configurable: false
+                        });
+                      }
+                    });
+                    var OrigDTF = Intl.DateTimeFormat;
+                    function PatchedDTF(locales, options) {
+                      var opts = Object.assign({}, options || {});
+                      if (!opts.timeZone) opts.timeZone = "$tz";
+                      return new OrigDTF(locales, opts);
+                    }
+                    PatchedDTF.prototype = OrigDTF.prototype;
+                    PatchedDTF.supportedLocalesOf = OrigDTF.supportedLocalesOf.bind(OrigDTF);
+                    Intl.DateTimeFormat = PatchedDTF;
+                    Date.prototype.getTimezoneOffset = function() { return $offset; };
+                    var origToString = Date.prototype.toString;
+                    var origToTimeString = Date.prototype.toTimeString;
+                    var pad2 = function(n) { return (n < 10 ? "0" : "") + n; };
+                    var sign = $offset <= 0 ? "+" : "-";
+                    var absMin = Math.abs($offset);
+                    var gmtStr = "GMT" + sign + pad2(Math.floor(absMin / 60)) + pad2(absMin % 60);
+                    var tzLabel = "$tz" === "Asia/Kolkata" ? "India Standard Time" : "$tz";
+                    Date.prototype.toString = function() {
+                      var s = origToString.call(this);
+                      return s.replace(/GMT[+-]\d{4}( \([^)]*\))?/, gmtStr + " (" + tzLabel + ")");
+                    };
+                    Date.prototype.toTimeString = function() {
+                      var s = origToTimeString.call(this);
+                      return s.replace(/GMT[+-]\d{4}( \([^)]*\))?/, gmtStr + " (" + tzLabel + ")");
+                    };
+                    if (!window.__zeroHopMediaHooked) {
+                      window.__zeroHopMediaHooked = true;
+                      var reportMedia = function() {
+                        try {
+                          var vids = document.querySelectorAll('video');
+                          var active = false;
+                          for (var i = 0; i < vids.length; i++) {
+                            var v = vids[i];
+                            if (!v.paused && !v.ended && v.readyState >= 2 && (v.videoWidth > 0 || v.clientWidth > 0)) {
+                              active = true;
+                              break;
+                            }
+                          }
+                          if (window.__zeroHopMedia) window.__zeroHopMedia.setPlaying(active);
+                        } catch (_) {}
+                      };
+                      ['playing', 'play', 'pause', 'ended', 'emptied'].forEach(function(ev) {
+                        document.addEventListener(ev, reportMedia, true);
+                      });
+                      window.addEventListener('pagehide', function() {
+                        try { if (window.__zeroHopMedia) window.__zeroHopMedia.setPlaying(false); } catch (_) {}
+                      });
+                    }
+                  } catch (_) {}
+                })();
+            """.trimIndent()
+            androidx.webkit.WebViewCompat.addDocumentStartJavaScript(this, script, setOf("*"))
+        }
     }
 
     private inner class ZeroHopMediaBridge {

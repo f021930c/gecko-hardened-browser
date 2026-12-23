@@ -20,9 +20,11 @@ const (
 	muxFrameEOF       byte = 0x03
 	muxFrameReset     byte = 0x04
 	muxFramePing      byte = 0x05
+	muxFrameWindow    byte = 0x06
 
-	muxHeaderSize       = 5 // 4B streamID (uint32BE) + 1B frameType
-	muxStreamSendBufCap = 64
+	muxHeaderSize        = 5 // 4B streamID (uint32BE) + 1B frameType
+	muxStreamSendBufCap  = 64
+	muxInitialRecvWindow = 4 * 1024 * 1024 // 4 MiB per-stream credit window
 )
 
 type muxStream struct {
@@ -34,6 +36,41 @@ type muxStream struct {
 	inputClosed bool
 	targetMu    sync.Mutex
 	targetConn  net.Conn
+
+	winMu      sync.Mutex
+	sendWindow int64
+	winSignal  chan struct{}
+}
+
+func (s *muxStream) addSendWindow(delta int64) {
+	if delta <= 0 {
+		return
+	}
+	s.winMu.Lock()
+	s.sendWindow += delta
+	s.winMu.Unlock()
+	select {
+	case s.winSignal <- struct{}{}:
+	default:
+	}
+}
+
+func (s *muxStream) waitAndConsumeWindow(ctx context.Context, n int64) bool {
+	for {
+		s.winMu.Lock()
+		if s.sendWindow > 0 {
+			s.sendWindow -= n
+			s.winMu.Unlock()
+			return true
+		}
+		s.winMu.Unlock()
+
+		select {
+		case <-s.winSignal:
+		case <-ctx.Done():
+			return false
+		}
+	}
 }
 
 func (s *muxStream) setConn(c net.Conn) {
@@ -175,8 +212,11 @@ func (h *RelayHandler) handleMuxWS(w http.ResponseWriter, r *http.Request) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 
+	// Refresh 90s idle deadline on every WS frame (including RFC 6455 Ping/Pong)
+	// so long download-only video streams never spuriously time out.
+	conn.SetReadIdleTimeout(90 * time.Second)
+
 	for {
-		_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
 		enc, rErr := conn.ReadBinary()
 		if rErr != nil {
 			return
@@ -212,9 +252,11 @@ func (h *RelayHandler) handleMuxWS(w http.ResponseWriter, r *http.Request) {
 
 			sCtx, sCancel := context.WithCancel(sessionCtx)
 			st := &muxStream{
-				id:       streamID,
-				toRemote: make(chan []byte, muxStreamSendBufCap),
-				cancel:   sCancel,
+				id:         streamID,
+				toRemote:   make(chan []byte, muxStreamSendBufCap),
+				cancel:     sCancel,
+				sendWindow: muxInitialRecvWindow,
+				winSignal:  make(chan struct{}, 1),
 			}
 
 			streamsMu.Lock()
@@ -278,13 +320,19 @@ func (h *RelayHandler) handleMuxWS(w http.ResponseWriter, r *http.Request) {
 					}
 				}()
 
-				// Remote TCP -> Client WS
+				// Remote TCP -> Client WS (paced by per-stream 4 MiB credit window)
 				go func() {
 					defer pumpWG.Done()
 					buf := make([]byte, 64*1024)
 					for {
+						if !st.waitAndConsumeWindow(sCtx, 0) {
+							return
+						}
 						n, rErr := targetConn.Read(buf)
 						if n > 0 {
+							st.winMu.Lock()
+							st.sendWindow -= int64(n)
+							st.winMu.Unlock()
 							if wErr := sendMuxFrame(st.id, muxFrameData, buf[:n]); wErr != nil {
 								sessionCancel()
 								return
@@ -334,6 +382,18 @@ func (h *RelayHandler) handleMuxWS(w http.ResponseWriter, r *http.Request) {
 			streamsMu.Unlock()
 			if st != nil {
 				st.abort()
+			}
+
+		case muxFrameWindow:
+			if len(payload) < 4 {
+				continue
+			}
+			delta := int64(binary.BigEndian.Uint32(payload[0:4]))
+			streamsMu.Lock()
+			st := streams[streamID]
+			streamsMu.Unlock()
+			if st != nil {
+				st.addSendWindow(delta)
 			}
 		}
 	}
