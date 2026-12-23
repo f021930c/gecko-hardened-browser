@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.11.2` Smooth Desktop Mode Scrolling + Live DRM / Video / API Error Diagnostics
+## 1. Current Milestone: `v2.11.3` Widevine EME `NotSupportedError` Auto-Fallback (`ERR_PB_1442` Fix)
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
@@ -30,4 +30,4 @@
 
 ## 3. GitHub Repository & Automated Releases
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-Chromium.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.11.2` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-Chromium.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.11.3` / `latest`).

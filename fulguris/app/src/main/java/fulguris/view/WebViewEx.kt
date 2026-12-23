@@ -145,56 +145,107 @@ class WebViewEx : WebView {
                     if (navigator.requestMediaKeySystemAccess && !navigator.__zhDrmHooked) {
                       navigator.__zhDrmHooked = true;
                       var origRMKSA = navigator.requestMediaKeySystemAccess.bind(navigator);
+                      var summarizeCfgs = function(cfgs) {
+                        try {
+                          return (cfgs || []).slice(0, 2).map(function(c) {
+                            var vc = (c.videoCapabilities || []).slice(0, 2).map(function(v) { return (v.contentType || '') + '[' + (v.robustness || '') + (v.encryptionScheme ? '/' + v.encryptionScheme : '') + ']'; }).join(';');
+                            var ac = (c.audioCapabilities || []).slice(0, 1).map(function(a) { return (a.contentType || '') + '[' + (a.robustness || '') + ']'; }).join(';');
+                            return 'di=' + (c.distinctiveIdentifier || '') + ' ps=' + (c.persistentState || '') + ' v=(' + vc + ') a=(' + ac + ')';
+                          }).join(' | ');
+                        } catch (_) { return ''; }
+                      };
+                      var cloneCfgs = function(cfgs, stripRobustness, stripAudio) {
+                        return (cfgs || []).map(function(c) {
+                          var out = Object.assign({}, c);
+                          if (out.distinctiveIdentifier === 'not-allowed') out.distinctiveIdentifier = 'optional';
+                          if (out.persistentState === 'not-allowed') out.persistentState = 'optional';
+                          if (out.videoCapabilities) {
+                            out.videoCapabilities = out.videoCapabilities.map(function(v) {
+                              var nv = Object.assign({}, v);
+                              if (stripRobustness) { nv.robustness = ''; delete nv.encryptionScheme; }
+                              return nv;
+                            });
+                          }
+                          if (out.audioCapabilities) {
+                            out.audioCapabilities = stripAudio ? [] : out.audioCapabilities.map(function(a) {
+                              var na = Object.assign({}, a);
+                              if (stripRobustness) { na.robustness = ''; delete na.encryptionScheme; }
+                              return na;
+                            });
+                          }
+                          return out;
+                        });
+                      };
+                      var wrapAccess = function(ks, access) {
+                        try {
+                          var cfg = access.getConfiguration();
+                          var vc = (cfg.videoCapabilities || []).map(function(v) { return (v.contentType || '') + '[' + (v.robustness || '') + ']'; }).slice(0, 2).join(',');
+                          zhLog('DRM', 'RMKSA OK ' + ks + ' ' + vc, false);
+                          var origCMK = access.createMediaKeys.bind(access);
+                          access.createMediaKeys = function() {
+                            return origCMK().then(function(mk) {
+                              if (mk.getStatusForPolicy) {
+                                var origGSFP = mk.getStatusForPolicy.bind(mk);
+                                mk.getStatusForPolicy = function(p) {
+                                  return origGSFP(p).then(function(st) {
+                                    zhLog('DRM', 'getStatusForPolicy(' + JSON.stringify(p || {}) + ')=' + st, st !== 'usable');
+                                    return st;
+                                  }, function(err) {
+                                    zhLog('DRM', 'getStatusForPolicy ERR ' + err, true);
+                                    throw err;
+                                  });
+                                };
+                              }
+                              var origCS = mk.createSession.bind(mk);
+                              mk.createSession = function(st) {
+                                var sess = origCS(st);
+                                var origGR = sess.generateRequest.bind(sess);
+                                sess.generateRequest = function(it, id) {
+                                  return origGR(it, id).catch(function(err) {
+                                    zhLog('DRM', 'generateRequest ERR ' + err, true);
+                                    throw err;
+                                  });
+                                };
+                                var origUpd = sess.update.bind(sess);
+                                sess.update = function(resp) {
+                                  return origUpd(resp).catch(function(err) {
+                                    zhLog('DRM', 'session.update ERR ' + err, true);
+                                    throw err;
+                                  });
+                                };
+                                return sess;
+                              };
+                              return mk;
+                            }, function(err) {
+                              zhLog('DRM', 'createMediaKeys ERR ' + err, true);
+                              throw err;
+                            });
+                          };
+                        } catch (_) {}
+                        return access;
+                      };
                       navigator.requestMediaKeySystemAccess = function(ks, cfgs) {
                         return origRMKSA(ks, cfgs).then(function(access) {
-                          try {
-                            var cfg = access.getConfiguration();
-                            var vc = (cfg.videoCapabilities || []).map(function(v) { return (v.contentType || '') + '[' + (v.robustness || '') + ']'; }).slice(0, 2).join(',');
-                            zhLog('DRM', 'RMKSA OK ' + ks + ' ' + vc, false);
-                            var origCMK = access.createMediaKeys.bind(access);
-                            access.createMediaKeys = function() {
-                              return origCMK().then(function(mk) {
-                                if (mk.getStatusForPolicy) {
-                                  var origGSFP = mk.getStatusForPolicy.bind(mk);
-                                  mk.getStatusForPolicy = function(p) {
-                                    return origGSFP(p).then(function(st) {
-                                      zhLog('DRM', 'getStatusForPolicy(' + JSON.stringify(p || {}) + ')=' + st, st !== 'usable');
-                                      return st;
-                                    }, function(err) {
-                                      zhLog('DRM', 'getStatusForPolicy ERR ' + err, true);
-                                      throw err;
-                                    });
-                                  };
-                                }
-                                var origCS = mk.createSession.bind(mk);
-                                mk.createSession = function(st) {
-                                  var sess = origCS(st);
-                                  var origGR = sess.generateRequest.bind(sess);
-                                  sess.generateRequest = function(it, id) {
-                                    return origGR(it, id).catch(function(err) {
-                                      zhLog('DRM', 'generateRequest ERR ' + err, true);
-                                      throw err;
-                                    });
-                                  };
-                                  var origUpd = sess.update.bind(sess);
-                                  sess.update = function(resp) {
-                                    return origUpd(resp).catch(function(err) {
-                                      zhLog('DRM', 'session.update ERR ' + err, true);
-                                      throw err;
-                                    });
-                                  };
-                                  return sess;
-                                };
-                                return mk;
-                              }, function(err) {
-                                zhLog('DRM', 'createMediaKeys ERR ' + err, true);
+                          return wrapAccess(ks, access);
+                        }, function(err) {
+                          if (ks === 'com.widevine.alpha' && cfgs && cfgs.length) {
+                            var summary = summarizeCfgs(cfgs);
+                            // Retry 1: allow Android WebView PROTECTED_MEDIA_ID (distinctiveIdentifier: optional)
+                            return origRMKSA(ks, cloneCfgs(cfgs, false, false)).then(function(a1) {
+                              zhLog('DRM', 'RMKSA RETRY1 OK (di=optional) orig=' + summary, false);
+                              return wrapAccess(ks, a1);
+                            }).catch(function() {
+                              // Retry 2: also relax robustness & encryptionScheme so WebView picks native L1/L3
+                              return origRMKSA(ks, cloneCfgs(cfgs, true, false)).then(function(a2) {
+                                zhLog('DRM', 'RMKSA RETRY2 OK (relaxed) orig=' + summary, false);
+                                return wrapAccess(ks, a2);
+                              }).catch(function() {
+                                zhLog('DRM', 'RMKSA ERR ' + ks + ': ' + err + ' | ' + summary, true);
                                 throw err;
                               });
-                            };
-                          } catch (_) {}
-                          return access;
-                        }, function(err) {
-                          zhLog('DRM', 'RMKSA ERR ' + ks + ': ' + err, true);
+                            });
+                          }
+                          zhLog('DRM', 'RMKSA ERR ' + ks + ': ' + err + ' | ' + summarizeCfgs(cfgs), true);
                           throw err;
                         });
                       };

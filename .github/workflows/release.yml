@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.2
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.3
 
   build-android:
     name: Build Hardened Fulguris Chromium Browser (.apk)
@@ -187,22 +187,23 @@ jobs:
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.11.2 / Latest)
+      - name: Publish Release (v2.11.3 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.11.2"
+            TAG_NAME="v2.11.3"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## ZeroHop v2.11.2 — Smooth Desktop Mode Scrolling + Live DRM / Video / API Error Diagnostics
+          ## ZeroHop v2.11.3 — Fix Widevine `NotSupportedError` (`ERR_PB_1442`) on Newly Added JioHotstar Titles
 
-          ### What's New in v2.11.2
-          - **Fixed Desktop Mode Scroll-Zoom Jitter (`SetMetaViewport.js`):** Stopped re-mutating `<meta name="viewport">` on every toolbar hide/show resize event during scrolling, eliminating the zoom-in/zoom-out jumpiness on JioHotstar and other desktop sites.
-          - **Live DRM / Video / HTTP Error Capture in Audit (`WebViewEx.kt`):** Captures `requestMediaKeySystemAccess`, `getStatusForPolicy`, `MediaKeySession`, `<video>` errors, and HTTP `>= 400` / XHR failures directly into **Audit → Copy Errors Only** / **Copy All Debug** to diagnose exact studio playback errors like `ERR_PB_1442`.
-          - **In-Place Update:** Installs directly over `v2.11.1` (`com.geckohardened.chromium`) without uninstalling. (Server unchanged from `v2.11.1` — only the Android APK needs updating.)
+          ### What's Fixed in v2.11.3
+          - **Widevine EME `NotSupportedError` Auto-Fallback (`WebViewEx.kt`):**
+            - Diagnosed `ERR_PB_1442` on Newly Added English studio titles as `requestMediaKeySystemAccess('com.widevine.alpha')` rejecting Desktop-Mode EME configs (`distinctiveIdentifier: "not-allowed"`, Windows-style `robustness` / `encryptionScheme`) on Android WebView.
+            - Added automatic progressive fallback when `com.widevine.alpha` rejects with `NotSupportedError`: relaxes `distinctiveIdentifier` / `persistentState` to `"optional"` (enabling Android WebView `PROTECTED_MEDIA_ID` / Widevine L1) and falls back to native robustness if needed, while logging full requested EME configs in **Audit**.
+          - **In-Place Update:** Installs directly over `v2.11.2` (`com.geckohardened.chromium`) without uninstalling. (Only the Android APK needs updating.)
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
