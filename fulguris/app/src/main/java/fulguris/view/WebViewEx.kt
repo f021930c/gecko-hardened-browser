@@ -129,6 +129,120 @@ class WebViewEx : WebView {
                       window.addEventListener('pagehide', function() {
                         try { if (window.__zeroHopMedia) window.__zeroHopMedia.setPlaying(false); } catch (_) {}
                       });
+                      document.addEventListener('error', function(e) {
+                        try {
+                          var t = e.target;
+                          if (t && t.tagName === 'VIDEO' && t.error && window.__zeroHopMedia) {
+                            window.__zeroHopMedia.logEvent('VIDEO', 'code=' + t.error.code + ' msg=' + (t.error.message || '') + ' src=' + (t.currentSrc || '').slice(0, 120), true);
+                          }
+                        } catch (_) {}
+                      }, true);
+                    }
+                    // Capture EME / Widevine DRM and failed playback/license API calls for Audit debugging
+                    var zhLog = function(cat, msg, isErr) {
+                      try { if (window.__zeroHopMedia) window.__zeroHopMedia.logEvent(cat, String(msg).slice(0, 340), !!isErr); } catch (_) {}
+                    };
+                    if (navigator.requestMediaKeySystemAccess && !navigator.__zhDrmHooked) {
+                      navigator.__zhDrmHooked = true;
+                      var origRMKSA = navigator.requestMediaKeySystemAccess.bind(navigator);
+                      navigator.requestMediaKeySystemAccess = function(ks, cfgs) {
+                        return origRMKSA(ks, cfgs).then(function(access) {
+                          try {
+                            var cfg = access.getConfiguration();
+                            var vc = (cfg.videoCapabilities || []).map(function(v) { return (v.contentType || '') + '[' + (v.robustness || '') + ']'; }).slice(0, 2).join(',');
+                            zhLog('DRM', 'RMKSA OK ' + ks + ' ' + vc, false);
+                            var origCMK = access.createMediaKeys.bind(access);
+                            access.createMediaKeys = function() {
+                              return origCMK().then(function(mk) {
+                                if (mk.getStatusForPolicy) {
+                                  var origGSFP = mk.getStatusForPolicy.bind(mk);
+                                  mk.getStatusForPolicy = function(p) {
+                                    return origGSFP(p).then(function(st) {
+                                      zhLog('DRM', 'getStatusForPolicy(' + JSON.stringify(p || {}) + ')=' + st, st !== 'usable');
+                                      return st;
+                                    }, function(err) {
+                                      zhLog('DRM', 'getStatusForPolicy ERR ' + err, true);
+                                      throw err;
+                                    });
+                                  };
+                                }
+                                var origCS = mk.createSession.bind(mk);
+                                mk.createSession = function(st) {
+                                  var sess = origCS(st);
+                                  var origGR = sess.generateRequest.bind(sess);
+                                  sess.generateRequest = function(it, id) {
+                                    return origGR(it, id).catch(function(err) {
+                                      zhLog('DRM', 'generateRequest ERR ' + err, true);
+                                      throw err;
+                                    });
+                                  };
+                                  var origUpd = sess.update.bind(sess);
+                                  sess.update = function(resp) {
+                                    return origUpd(resp).catch(function(err) {
+                                      zhLog('DRM', 'session.update ERR ' + err, true);
+                                      throw err;
+                                    });
+                                  };
+                                  return sess;
+                                };
+                                return mk;
+                              }, function(err) {
+                                zhLog('DRM', 'createMediaKeys ERR ' + err, true);
+                                throw err;
+                              });
+                            };
+                          } catch (_) {}
+                          return access;
+                        }, function(err) {
+                          zhLog('DRM', 'RMKSA ERR ' + ks + ': ' + err, true);
+                          throw err;
+                        });
+                      };
+                    }
+                    if (window.fetch && !window.__zhFetchHooked) {
+                      window.__zhFetchHooked = true;
+                      var origFetch = window.fetch.bind(window);
+                      window.fetch = function(input, init) {
+                        var u = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+                        return origFetch(input, init).then(function(res) {
+                          if (res && res.status >= 400) {
+                            try {
+                              var clone = res.clone();
+                              clone.text().then(function(txt) {
+                                zhLog('HTTP', res.status + ' ' + u.slice(0, 140) + ' | ' + txt.slice(0, 160), true);
+                              }).catch(function() {
+                                zhLog('HTTP', res.status + ' ' + u.slice(0, 180), true);
+                              });
+                            } catch (_) {
+                              zhLog('HTTP', res.status + ' ' + u.slice(0, 180), true);
+                            }
+                          }
+                          return res;
+                        }, function(err) {
+                          zhLog('HTTP', 'FETCH ERR ' + u.slice(0, 140) + ': ' + err, true);
+                          throw err;
+                        });
+                      };
+                    }
+                    if (window.XMLHttpRequest && !window.__zhXhrHooked) {
+                      window.__zhXhrHooked = true;
+                      var origOpen = XMLHttpRequest.prototype.open;
+                      var origSend = XMLHttpRequest.prototype.send;
+                      XMLHttpRequest.prototype.open = function(m, u) {
+                        this.__zhUrl = String(u || '');
+                        return origOpen.apply(this, arguments);
+                      };
+                      XMLHttpRequest.prototype.send = function() {
+                        this.addEventListener('loadend', function() {
+                          try {
+                            if (this.status === 0 || this.status >= 400) {
+                              var body = (this.responseType === '' || this.responseType === 'text') ? String(this.responseText || '').slice(0, 140) : ('[' + this.responseType + ']');
+                              zhLog('XHR', this.status + ' ' + (this.__zhUrl || '').slice(0, 140) + ' | ' + body, true);
+                            }
+                          } catch (_) {}
+                        });
+                        return origSend.apply(this, arguments);
+                      };
                     }
                   } catch (_) {}
                 })();
@@ -141,6 +255,11 @@ class WebViewEx : WebView {
         @android.webkit.JavascriptInterface
         fun setPlaying(playing: Boolean) {
             com.geckohardened.chromium.ChromiumRelayController.get(context).setVideoPlaying(playing)
+        }
+
+        @android.webkit.JavascriptInterface
+        fun logEvent(category: String, message: String, isError: Boolean) {
+            com.geckohardened.chromium.ChromiumDebugLog.record(category, message, isError)
         }
     }
 

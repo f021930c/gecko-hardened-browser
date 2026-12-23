@@ -75,17 +75,24 @@
             //return;
         }
 
-        // Only fiddle with that once
-        //metaViewport.setAttribute('content', 'width='+ width + ', initial-scale=' + (window.innerWidth / width));
-        metaViewport.setAttribute('content', metaViewportContent(width, widthOrg));
+        var desiredContent = metaViewportContent(width, widthOrg);
+
+        // If our meta viewport is already attached with the exact same content,
+        // do NOT touch the DOM on toolbar show/hide resize events — mutating it
+        // during scroll causes Chromium to zoom in and out jitterily.
+        if (metaViewport.hasAttribute('data-fulguris') &&
+            metaViewport.parentNode === head &&
+            metaViewport.getAttribute('content') === desiredContent) {
+            return;
+        }
+
+        metaViewport.setAttribute('content', desiredContent);
         // Mark this meta element as being from us and remember the original width
         // By saving the original width we avoid growing on every resize
-        // The downside of that is that if there is a genuine activity resize user will need to reload the page for desktop mode to update
-        // TODO: Could we somehow distinguish genuine resize from resize we did trigger and then actually update our original size
         metaViewport.setAttribute('data-fulguris', widthOrg);
-        // Add meta viewport element to our DOM
-        // Setting this will trigger a resize event
-        head.appendChild(metaViewport);
+        if (metaViewport.parentNode !== head) {
+            head.appendChild(metaViewport);
+        }
     }
 
     /**

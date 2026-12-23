@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.1
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.2
 
   build-android:
     name: Build Hardened Fulguris Chromium Browser (.apk)
@@ -187,26 +187,22 @@ jobs:
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.11.1 / Latest)
+      - name: Publish Release (v2.11.2 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.11.1"
+            TAG_NAME="v2.11.2"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## ZeroHop v2.11.1 — JioHotstar `ERR_PB_1442` Fix (Mux Flow Control, Ping Idle Refresh & `document_start` Guard)
+          ## ZeroHop v2.11.2 — Smooth Desktop Mode Scrolling + Live DRM / Video / API Error Diagnostics
 
-          ### What's Fixed in v2.11.1
-          - **Fixed `/ws/mux` Mid-Stream Aborts (`ERR_PB_1442`):**
-            - Added **4 MiB per-stream credit flow control (`WINDOW_UPDATE`)** between `gecko-relay` and Android `:relay` so fast CDN video segments can never overflow local receive buffers or trigger spurious stream `RESET`s.
-            - Fixed `ws.Conn` read idle timeout (`SetReadIdleTimeout(90s)`) so RFC 6455 Ping frames refresh the read deadline — long download-only video sessions will never get killed after 90 seconds.
-          - **True `document_start` Geo & WebRTC Protection (`WebViewCompat.addDocumentStartJavaScript`):**
-            - Locks `Intl.DateTimeFormat`, `Date.getTimezoneOffset()`, `Date.toString()` / `toTimeString()`, and disables WebRTC **before** Hotstar's initial scripts or iframes execute — eliminating UK/India timezone mismatch errors.
-          - **OTT AdBlock Bypass:** Automatically exempts JioHotstar, JioCinema, SonyLIV, ZEE5, and FanCode from AdBlock interception so playback/ad-stitcher checks never trigger `ERR_PB_1442`.
-          - **In-Place Update:** Installs directly over `v2.11.0` (`com.geckohardened.chromium`). Update **both** Android APK and `gecko-relay` server.
+          ### What's New in v2.11.2
+          - **Fixed Desktop Mode Scroll-Zoom Jitter (`SetMetaViewport.js`):** Stopped re-mutating `<meta name="viewport">` on every toolbar hide/show resize event during scrolling, eliminating the zoom-in/zoom-out jumpiness on JioHotstar and other desktop sites.
+          - **Live DRM / Video / HTTP Error Capture in Audit (`WebViewEx.kt`):** Captures `requestMediaKeySystemAccess`, `getStatusForPolicy`, `MediaKeySession`, `<video>` errors, and HTTP `>= 400` / XHR failures directly into **Audit → Copy Errors Only** / **Copy All Debug** to diagnose exact studio playback errors like `ERR_PB_1442`.
+          - **In-Place Update:** Installs directly over `v2.11.1` (`com.geckohardened.chromium`) without uninstalling. (Server unchanged from `v2.11.1` — only the Android APK needs updating.)
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
