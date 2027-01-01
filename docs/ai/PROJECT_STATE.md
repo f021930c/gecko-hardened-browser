@@ -22,6 +22,7 @@
 - **Fulguris Chromium Migration (`v2.4.0`–`v2.6.0`):** Resolved Firefox/GeckoView's upstream `GetStatusForPolicy` Widevine limitation on JioHotstar Disney/Universal titles by migrating primary Android browser to open-source **Fulguris** (`fulguris/`, `fdroid` flavor, zero Firebase), freezing `android-app/app/` (Firefox) untouched on hold, and publishing only `GeckoHardened-Chromium.apk`.
 - **Permanent In-Place APK Signing & Self-Healing Multi-OS Servers (`v2.2.0`–`v2.3.0`):** Permanent PKCS12 keystore in GitHub secrets (`ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`, alias `geckohardened`, backup `~/.geckohardened-signing/`); seamless auto-upgrading Windows Service (`service_windows.go`), Linux `systemd` (`service_linux.go`), Multi-Arch Docker (`Dockerfile`), 30s `/healthz` watchdog, and 30d/180d dual-tier rotating logs.
 
-## 3. GitHub Repository & Automated Releases
+## 3. GitHub Repository, Releases & Maintainer Setup
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
 - **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-Chromium.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.11.3` / `latest`).
+- **Maintainer Mac Token Optimization:** **RTK (`v1.4.0`)** is active globally via `~/.gemini/config/plugins/rtk/hooks.json` (`PreToolUse` auto-rewriting shell commands for Antigravity + VS Code) and `~/.copilot/hooks/rtk-rewrite.json`, with `~/.local/bin/rtk-setup-remote <host>` for Remote-SSH Linux servers (idle Headroom proxy/MCP removed). Remind the user to run `/compact` after major milestones when a chat gets long.
