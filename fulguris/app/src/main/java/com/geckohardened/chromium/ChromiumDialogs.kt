@@ -218,6 +218,7 @@ object ChromiumDialogs {
         val report = buildString {
             appendLine("=== Chromium Hardened Tunnel ===")
             appendLine("• Status: $statusStr")
+            appendLine("• Transport: ${relay.tunnelClient.muxStatusSummary()}")
             appendLine("• WebView Proxy Override Armed: ${relay.proxyOverrideArmed} (socks5://127.0.0.1:${snap.boundLoopbackPort})")
             appendLine("• Remote-DNS Streams (ATYP=DOMAIN): ${snap.domainConnectCount}")
             appendLine("• Raw-IP Canary: ${snap.rawIpConnectCount} (0 = 100% remote DNS)")

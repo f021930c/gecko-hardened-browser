@@ -22,17 +22,15 @@
 
 {
     'use strict';
-    // Just call our entry point
+    // Always update desired desktop width percentage, then run once
+    window.__fulgurisDesktopWidth = $width$;
     main();
-
-    //var skipNextResize = false;
 
     /**
      * This script entry point
      */
     function main() {
-        // Desired viewport width in percentage of the actual viewport width
-        var width = $width$; // Replaced from our Kotlin code with desired percentage of actual width
+        var width = window.__fulgurisDesktopWidth || $width$;
         // We used this to check that our HTML page already available
         //log(document.documentElement.outerHTML);
 
@@ -63,7 +61,9 @@
             return;
         }
 
-        var widthOrg = window.innerWidth;
+        var widthOrg = (window.screen && window.screen.width > 0)
+            ? Math.min(window.screen.width, window.innerWidth || window.screen.width)
+            : window.innerWidth;
 
         // Check if that meta viewport is ours
         if (metaViewport.hasAttribute('data-fulguris')) {
@@ -122,23 +122,23 @@
         console.log("Fulguris: " + aString);
     }
 
-    // Reapply our meta viewport again whenever our page is resized
-    // That was needed at least for Google search result page, not sure why though
-    window.addEventListener('resize', (event) => {
-        log("window resized: " + window.innerWidth);
-        //metaViewport.setAttribute('content', 'width='+ width);
-        //metaViewport.setAttribute('content', 'width='+ width + ', initial-scale=' + (window.innerWidth / width));
-        //metaViewport.setAttribute('content', 'width=device-width');
-        main()
-    });
-
-
-    window.addEventListener('load', (event) => {
-        log("window load: " + window.innerWidth);
-        //metaViewport.setAttribute('content', 'width='+ width);
-        //metaViewport.setAttribute('content', 'width='+ width + ', initial-scale=' + (window.innerWidth / width));
-        //metaViewport.setAttribute('content', 'width=device-width');
-        main()
-    });
+    // Register resize/load listeners only ONCE per document so repeated injections
+    // never pile up listeners, and ignore height-only resizes (toolbar show/hide).
+    if (!window.__fulgurisViewportHooked) {
+        window.__fulgurisViewportHooked = true;
+        var lastOrientationWidth = window.screen ? window.screen.width : window.innerWidth;
+        window.addEventListener('resize', () => {
+            var curW = window.screen ? window.screen.width : window.innerWidth;
+            if (curW === lastOrientationWidth) {
+                return;
+            }
+            lastOrientationWidth = curW;
+            log("orientation width changed: " + curW);
+            main();
+        });
+        window.addEventListener('load', () => {
+            main();
+        });
+    }
 
 }

@@ -5424,7 +5424,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Hide the ActionBar if we are in full-screen
      */
     override fun hideActionBar() {
-        if (isFullScreen) {
+        // In Desktop Mode, collapsing the toolbar to GONE resizes WebView height on every
+        // scroll gesture, causing Chromium useWideViewPort to re-zoom jitterily.
+        if (isFullScreen && tabsManager.currentTab?.desktopMode != true) {
             doHideToolBar()
         }
     }

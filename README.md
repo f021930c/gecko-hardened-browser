@@ -104,7 +104,7 @@ docker logs gecko-relay
    - **Edge Token Headers (optional):** `Header-Name: value` (one per line).
    - Tap **Save & Connect**.
 3. Once the status pill turns **🟢 `Connected • <RTT> ms • Exit <IP>`**, browse or tap any OTT Speed Dial shortcut (**JioHotstar**, **SonyLIV**, **FanCode**, **ZEE5**).
-4. Tap **Audit** anytime to inspect live leak canaries (`ATYP=DOMAIN` vs `Raw IP == 0`), Widevine L1 status, and live DRM/Video/HTTP error logs.
+4. Tap **Audit** anytime to inspect live leak canaries (`ATYP=DOMAIN` vs `Raw IP == 0`), active `/ws/mux` transport status, Widevine L1 status, and live DRM/Video/HTTP error logs.
 
 ---
 

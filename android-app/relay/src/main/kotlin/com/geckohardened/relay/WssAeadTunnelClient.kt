@@ -395,6 +395,15 @@ class WssAeadTunnelClient {
 
     fun currentConfig(): TunnelEndpointConfig? = activeConfig
 
+    fun muxStatusSummary(): String {
+        val aliveMux = muxConnections.count { it.isAlive() }
+        return if (muxSupported.get()) {
+            "/ws/mux ($aliveMux/${targetMuxCount()} sockets, 4MiB window)"
+        } else {
+            "/ws/tunnel fallback (${tunnelPool.size}/${targetTunnelPoolSize()} pooled)"
+        }
+    }
+
     fun setVideoStreamingActive(active: Boolean) {
         val prev = videoStreamingActive.getAndSet(active)
         if (active && !prev) {

@@ -177,22 +177,15 @@ class WebPageClient(
      * This enables a zoomed out desktop mode on smartphones.
      */
     private fun applyDesktopModeIfNeeded(aView: WebView) {
-
-        // Just use normal viewport unless we decide otherwise later
-        aView.settings.useWideViewPort = false;
-
-        if (webPageTab.desktopMode) {
-            // Do not hack anything when desktop width is set to 100%
-            // In this case desktop mode then only overrides the user agent which is all you should need in most cases really
-            if (aView.context.configPrefs.desktopWidth != 100F) {
-                // That's needed for custom desktop mode support
-                // See: https://stackoverflow.com/a/60621350/3969362
-                // See: https://stackoverflow.com/a/39642318/3969362
-                // Just pass on user defined viewport width in percentage of the actual viewport to the JavaScript
-                aView.settings.useWideViewPort = true
-                Timber.w("evaluateJavascript: desktop mode")
-                aView.evaluateJavascript(setMetaViewport.provideJs().replaceFirst("\$width\$", "${aView.context.configPrefs.desktopWidth}"), null)
-            }
+        val wantWide = webPageTab.desktopMode && aView.context.configPrefs.desktopWidth != 100F
+        // Only flip useWideViewPort when the state actually changes — toggling false->true
+        // on every onPageStarted/onPageFinished forces Chromium to re-zoom twice per load.
+        if (aView.settings.useWideViewPort != wantWide) {
+            aView.settings.useWideViewPort = wantWide
+        }
+        if (wantWide) {
+            Timber.w("evaluateJavascript: desktop mode")
+            aView.evaluateJavascript(setMetaViewport.provideJs().replaceFirst("\$width\$", "${aView.context.configPrefs.desktopWidth}"), null)
         }
     }
 
