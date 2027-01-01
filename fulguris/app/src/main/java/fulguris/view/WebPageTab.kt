@@ -439,7 +439,10 @@ class WebPageTab(
             //TODO: it looks like our special URLs don't get frozen for some reason
             createWebView()
             initializeContent(tabInitializer)
-            desktopMode = defaultDomainSettings.desktopMode
+            val isTv = activity.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) ||
+                (activity.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager)
+                    ?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+            desktopMode = if (isTv) true else defaultDomainSettings.desktopMode
             darkMode = defaultDomainSettings.darkMode
         } else {
             // Our WebView will only be created whenever our tab goes to the foreground

@@ -323,8 +323,32 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     // We had to use that to avoid crashes when using tab animations
     private var iPlaceHolder: Space? = null
 
+    private fun isTvDevice(): Boolean {
+        if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) return true
+        val uiMode = (getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager)?.currentModeType
+        return uiMode == Configuration.UI_MODE_TYPE_TELEVISION
+    }
+
+    private fun updateMouseButtonUi(enabled: Boolean) {
+        if (!::iBinding.isInitialized) return
+        iBinding.btnRelayMouse.text = if (enabled) "Mouse ●" else "Mouse"
+        iBinding.btnRelayMouse.setTextColor(Color.parseColor(if (enabled) "#34D399" else "#94A3B8"))
+    }
+
     private fun setupRelayStatusHeader() {
         val relay = com.geckohardened.chromium.ChromiumRelayController.get(this)
+        val isTv = isTvDevice()
+        if (isTv) {
+            iBinding.btnRelayMouse.visibility = View.VISIBLE
+            iBinding.btnRelayPip.visibility = View.GONE
+            iBinding.btnRelayMouse.setOnClickListener {
+                toggleCursor()
+            }
+            mainHandler.post {
+                if (!isCursorOn()) toggleCursor()
+                updateMouseButtonUi(isCursorOn())
+            }
+        }
         iBinding.relayStatusPill.setOnClickListener {
             com.geckohardened.chromium.ChromiumDialogs.showTunnelSettings(this)
         }
@@ -919,6 +943,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             webContentFocusedProvider = { customView != null || currentTabView?.hasFocus() == true },
             settings = iCursorSettings,
             onCursorToggled = { enabled ->
+                updateMouseButtonUi(enabled)
                 application.toast(getString(if (enabled) R.string.cursor_on else R.string.cursor_off))
                 vibrate()
                 if (!enabled) {
@@ -5393,8 +5418,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             decor.systemUiVisibility = decor.systemUiVisibility and fullScreenFlags.inv()
-            androidx.core.view.WindowCompat.getInsetsController(window, decor)
-                .show(WindowInsetsCompat.Type.statusBars())
+            window.statusBarColor = Color.parseColor("#0B101B")
+            val insetsCtrl = androidx.core.view.WindowCompat.getInsetsController(window, decor)
+            insetsCtrl.isAppearanceLightStatusBars = false
+            insetsCtrl.show(WindowInsetsCompat.Type.statusBars())
             statusBarHidden = false
         }
 

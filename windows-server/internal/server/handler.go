@@ -23,7 +23,7 @@ import (
 	"gecko-relay/internal/ws"
 )
 
-const ServerVersion = "2.13.1"
+const ServerVersion = "2.14.0"
 
 // RelayHandler serves /healthz, /ws/status, /ws/tunnel, and /ws/mux.
 type RelayHandler struct {
