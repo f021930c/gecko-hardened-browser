@@ -49,14 +49,22 @@ class CursorView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    // Cursor size in pixels.
-    private val cursorSize = (36f * resources.displayMetrics.density)
+    // Larger, high-visibility cursor (especially on Google TV / 10-foot viewing distances).
+    private val cursorSize = (50f * resources.displayMetrics.density)
 
     // The pointer tip within the icon. The arrow_selector_tool vector has its tip near the
     // (240, 80) point of its 960x960 viewport, hence these ratios. The tip is the hotspot: it is
     // what sits exactly at the logical cursor coordinates.
     private val hotspotX = cursorSize * (240f / 960f)
     private val hotspotY = cursorSize * (80f / 960f)
+
+    // Crisp sky-blue targeting halo drawn around the click hotspot so hitting small links/buttons is effortless.
+    private val haloPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(190, 56, 189, 248)
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 2.2f * resources.displayMetrics.density
+    }
+    private val haloRadius = 11f * resources.displayMetrics.density
 
     // White fill drawn on top.
     private val fill: Drawable = AppCompatResources.getDrawable(context, R.drawable.ic_arrow_selector_tool_fill)!!
@@ -66,10 +74,10 @@ class CursorView @JvmOverloads constructor(
         }
 
     // Slightly larger dark copy drawn behind the fill so the cursor reads against light pages.
-    private val outlineWidth = (2.5f * resources.displayMetrics.density)
+    private val outlineWidth = (3.2f * resources.displayMetrics.density)
     private val outline: Drawable = AppCompatResources.getDrawable(context, R.drawable.ic_arrow_selector_tool_fill)!!
         .mutate().apply {
-            setColorFilter(Color.argb(200, 0, 0, 0), PorterDuff.Mode.SRC_IN)
+            setColorFilter(Color.argb(235, 0, 0, 0), PorterDuff.Mode.SRC_IN)
         }
 
     private var cursorX = 0f
@@ -95,6 +103,9 @@ class CursorView @JvmOverloads constructor(
         super.onDraw(canvas)
         val left = cursorX - hotspotX
         val top = cursorY - hotspotY
+
+        // Subtle targeting ring right at the click hotspot so small web links/buttons are easy to aim at.
+        canvas.drawCircle(cursorX, cursorY, haloRadius, haloPaint)
 
         // Outline: same shape, expanded by outlineWidth on every side.
         val o = outlineWidth

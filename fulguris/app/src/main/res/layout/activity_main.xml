@@ -60,28 +60,32 @@
                 <LinearLayout
                     android:id="@+id/relayHeaderBar"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
                     android:background="#101726"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="8dp">
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp">
 
                     <LinearLayout
                         android:id="@+id/relayStatusPill"
                         android:layout_width="0dp"
-                        android:layout_height="28dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="36dp"
                         android:layout_weight="1"
                         android:background="@drawable/tv_focus_pill"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="10dp">
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp">
 
                         <View
                             android:id="@+id/relayStatusDot"
-                            android:layout_width="8dp"
-                            android:layout_height="8dp"
+                            android:layout_width="9dp"
+                            android:layout_height="9dp"
                             android:background="#EF4444" />
 
                         <TextView
@@ -93,7 +97,7 @@
                             android:maxLines="1"
                             android:text="Unconfigured — Tap Tunnel"
                             android:textColor="#E2E8F0"
-                            android:textSize="11sp"
+                            android:textSize="12.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -101,16 +105,18 @@
                         android:id="@+id/btnRelayMouse"
                         style="?attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="36dp"
+                        android:layout_marginStart="8dp"
                         android:background="@drawable/tv_focus_pill"
                         android:focusable="true"
                         android:minWidth="0dp"
-                        android:paddingHorizontal="10dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
                         android:text="Mouse ●"
                         android:textAllCaps="false"
                         android:textColor="#34D399"
-                        android:textSize="11.5sp"
+                        android:textSize="13sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
 
@@ -118,45 +124,54 @@
                         android:id="@+id/btnRelayPip"
                         style="?attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"
-                        android:layout_height="32dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="36dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/tv_focus_pill"
                         android:focusable="true"
                         android:minWidth="0dp"
-                        android:paddingHorizontal="7dp"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="6dp"
                         android:text="PiP"
                         android:textAllCaps="false"
                         android:textColor="#34D399"
-                        android:textSize="11.5sp"
+                        android:textSize="12.5sp"
                         android:textStyle="bold" />
 
                     <Button
                         android:id="@+id/btnRelayAudit"
                         style="?attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginStart="4dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="36dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/tv_focus_pill"
                         android:focusable="true"
                         android:minWidth="0dp"
-                        android:paddingHorizontal="9dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
                         android:text="Audit"
                         android:textAllCaps="false"
                         android:textColor="#93C5FD"
-                        android:textSize="11.5sp" />
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
 
                     <Button
                         android:id="@+id/btnRelayTunnel"
                         style="?attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginStart="4dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="36dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/tv_focus_pill"
                         android:focusable="true"
                         android:minWidth="0dp"
-                        android:paddingHorizontal="9dp"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
                         android:text="Tunnel"
                         android:textAllCaps="false"
                         android:textColor="#38BDF8"
-                        android:textSize="11.5sp"
+                        android:textSize="12.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 

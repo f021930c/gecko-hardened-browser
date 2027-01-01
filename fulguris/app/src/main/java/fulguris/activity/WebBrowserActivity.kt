@@ -341,6 +341,16 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         if (isTv) {
             iBinding.btnRelayMouse.visibility = View.VISIBLE
             iBinding.btnRelayPip.visibility = View.GONE
+            val tvMinH = (44 * resources.displayMetrics.density).toInt()
+            val tvPadH = (16 * resources.displayMetrics.density).toInt()
+            val tvPadV = (8 * resources.displayMetrics.density).toInt()
+            iBinding.relayStatusPill.minimumHeight = tvMinH
+            iBinding.relayStatusText.textSize = 14.5f
+            listOf(iBinding.btnRelayMouse, iBinding.btnRelayAudit, iBinding.btnRelayTunnel).forEach { b ->
+                b.minimumHeight = tvMinH
+                b.textSize = 14.5f
+                b.setPadding(tvPadH, tvPadV, tvPadH, tvPadV)
+            }
             iBinding.btnRelayMouse.setOnClickListener {
                 toggleCursor()
             }

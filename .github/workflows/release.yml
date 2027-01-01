@@ -89,9 +89,9 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.14.0
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.14.1
             ghcr.io/${{ github.repository_owner }}/zero-hop-relay:latest
-            ghcr.io/${{ github.repository_owner }}/zero-hop-relay:v2.14.0
+            ghcr.io/${{ github.repository_owner }}/zero-hop-relay:v2.14.1
 
   build-macos-clients:
     name: Build macOS Zero Hop Installers (Apple Silicon & Intel .dmg)
@@ -140,8 +140,8 @@ jobs:
             <key>CFBundleName</key><string>Zero Hop</string>
             <key>CFBundleDisplayName</key><string>Zero Hop</string>
             <key>CFBundleIdentifier</key><string>com.geckohardened.zerohop.desktop</string>
-            <key>CFBundleVersion</key><string>2.14.0</string>
-            <key>CFBundleShortVersionString</key><string>2.14.0</string>
+            <key>CFBundleVersion</key><string>2.14.1</string>
+            <key>CFBundleShortVersionString</key><string>2.14.1</string>
             <key>CFBundleExecutable</key><string>ZeroHop</string>
             <key>CFBundleIconFile</key><string>AppIcon</string>
             <key>CFBundlePackageType</key><string>APPL</string>
@@ -277,31 +277,31 @@ jobs:
             Zero-Hop-GoogleTV.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.14.0 / Latest)
+      - name: Publish Release (v2.14.1 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.14.0"
+            TAG_NAME="v2.14.1"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## Zero Hop v2.14.0 — Google TV App (Remote Mouse + Auto-Desktop Mode) & Mobile Status Bar Polish
+          ## Zero Hop v2.14.1 — Google TV Clipboard Paste, Larger Unclipped Tunnel Toolbar & High-Visibility Mouse Pointer
 
-          ### What's New in v2.14.0
-          - **Google TV / Android TV Support (`Zero-Hop-GoogleTV.apk`):**
-            - Auto-detects Google TV / Android TV (`LEANBACK` / `UI_MODE_TYPE_TELEVISION`) and **automatically enables Desktop Mode** for all tabs so JioHotstar, SonyLIV, FanCode, and ZEE5 open in full widescreen desktop view immediately.
-            - **On-Screen D-Pad Mouse Cursor + `Mouse ●` Toggle Button:** Auto-enables the built-in D-pad remote mouse pointer on TV launch, with a dedicated `Mouse ●` toggle button and high-contrast D-pad focus highlights (`tv_focus_pill.xml`) across `Tunnel`, `Audit`, and `Mouse` so everything is effortless using only a TV remote.
-            - Includes full built-in encrypted `/ws/mux` Multi-Tunnel Profiles, Widevine L1 DRM, OTT Speed Dial, and Leanback TV launcher banner.
-          - **Android Mobile Status Bar Polish:**
-            - Keeps the Android clock & battery status bar permanently visible with a crisp dark default top background (`#0B101B`) and light status bar icons (never overlapped by the URL bar).
-          - **Unified `Zero Hop` Desktop Clients:** Windowless `Zero-Hop-windows-x64.exe` (no CMD window, embedded icon) + `Zero-Hop-macOS-AppleSilicon.dmg` & `Zero-Hop-macOS-Intel.dmg` (`Zero Hop.app` with native `AppIcon.icns`).
+          ### What's Fixed in v2.14.1
+          - **1-Tap Clipboard Paste in Tunnel Settings (`ChromiumDialogs.kt`):**
+            - Added a smart **`Paste URL & PSK from Clipboard`** button (auto-extracts `https://...` URL and 64-hex Relay PSK in one click) plus individual **`Paste`** buttons beside Tunnel URL, Relay PSK, and Edge Headers — no more typing 64 hex characters with a TV remote!
+          - **Larger, Unclipped Top Tunnel Toolbar (`activity_main.xml` + `WebBrowserActivity.kt`):**
+            - Switched the top tunnel bar and buttons from cramped fixed `38dp`/`30dp` heights to `wrap_content` (`48dp` minHeight on mobile, `44dp` button height + `14.5sp` text + generous padding on Google TV) so text is never cut off and every button is easy to hit with a remote or mouse pointer.
+          - **Bigger Mouse Pointer + Link/Button Hover Highlights (`CursorView.kt` + `WebViewEx.kt`):**
+            - Enlarged the TV on-screen mouse pointer (`50dp`) with a crisp sky-blue targeting ring at the click tip, and added live `#38bdf8` hover/focus outlines on web links, buttons, and bookmarks so you can clearly see what the pointer is aiming at on websites and in the app.
+          - **In-Place Update:** Installs directly over `v2.14.0` (`com.geckohardened.chromium`) on both Android phones and Google TV.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
           | **Android Phone / Tablet** | **`Zero-Hop-Android.apk`** | **Zero Hop** for Android (`com.geckohardened.chromium`, installs in place) |
-          | **Google TV / Android TV** | **`Zero-Hop-GoogleTV.apk`** | **Zero Hop** for Google TV (auto-Desktop Mode + D-pad Mouse cursor + TV remote UI) |
+          | **Google TV / Android TV** | **`Zero-Hop-GoogleTV.apk`** | **Zero Hop** for Google TV (1-tap Paste, big toolbar, enlarged Mouse cursor + hover highlights) |
           | **Windows Client** | **`Zero-Hop-windows-x64.exe`** | Windowless all-in-one **Zero Hop** for Windows 10/11 (x64) |
           | **macOS Client (Apple Silicon)** | **`Zero-Hop-macOS-AppleSilicon.dmg`** | **Zero Hop.app** installer for M1 / M2 / M3 / M4+ Macs (`arm64`) |
           | **macOS Client (Intel)** | **`Zero-Hop-macOS-Intel.dmg`** | **Zero Hop.app** installer for older Intel Macs (`x64`) |

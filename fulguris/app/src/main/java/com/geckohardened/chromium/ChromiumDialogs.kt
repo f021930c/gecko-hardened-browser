@@ -36,6 +36,13 @@ object ChromiumDialogs {
         Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
     }
 
+    private fun readClipboard(context: Context): String {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return ""
+        val clip = cm.primaryClip ?: return ""
+        if (clip.itemCount <= 0) return ""
+        return clip.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+    }
+
     fun showTunnelSettings(context: Context) {
         val relay = ChromiumRelayController.get(context)
         val storeState = relay.settingsStore.loadStoreState()
@@ -102,6 +109,42 @@ object ChromiumDialogs {
             setPadding(0, dp(darkCtx, 10), 0, dp(darkCtx, 4))
         }
 
+        fun makePasteBtn(label: String, onPaste: (String) -> Unit): Button = Button(darkCtx).apply {
+            text = label
+            isAllCaps = false
+            isFocusable = true
+            setTextColor(Color.parseColor("#38BDF8"))
+            setBackgroundResource(fulguris.R.drawable.tv_focus_pill)
+            textSize = 12.5f
+            val ph = dp(darkCtx, 12)
+            val pv = dp(darkCtx, 8)
+            setPadding(ph, pv, ph, pv)
+            minHeight = dp(darkCtx, 40)
+            minWidth = 0
+            setOnClickListener {
+                val clip = readClipboard(context)
+                if (clip.isBlank()) {
+                    Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                } else {
+                    onPaste(clip)
+                }
+            }
+        }
+
+        fun makeRowWithPaste(input: EditText, pasteLabel: String, onPaste: (String) -> Unit): LinearLayout =
+            LinearLayout(darkCtx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(
+                    makePasteBtn(pasteLabel, onPaste),
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginStart = dp(darkCtx, 8) },
+                )
+            }
+
         val etName = makeInput("e.g. Goa Home PC / Linux VPS", existing?.name ?: "Home Server")
         val etUrl = makeInput("https://browser.example.com", cur.serverUrl)
         val etPsk = makeInput("64-hex Relay PSK", cur.relayPskHex, password = true)
@@ -111,17 +154,60 @@ object ChromiumDialogs {
             isSingleLine = false
         }
 
+        // One-tap smart Paste All button (ideal for Google TV remote users pasting URL + 64-hex PSK)
+        val btnSmartPaste = makePasteBtn("Paste URL & PSK from Clipboard") { clip ->
+            val urlMatch = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(clip)?.value
+            val pskMatch = Regex("\\b[0-9a-fA-F]{64}\\b").find(clip)?.value
+            var filled = 0
+            if (urlMatch != null) {
+                etUrl.setText(urlMatch.trimEnd(',', ';', ')'))
+                filled++
+            }
+            if (pskMatch != null) {
+                etPsk.setText(pskMatch.lowercase())
+                filled++
+            }
+            if (filled == 0) {
+                if (clip.startsWith("http", ignoreCase = true)) {
+                    etUrl.setText(clip)
+                    Toast.makeText(context, "Pasted URL", Toast.LENGTH_SHORT).show()
+                } else {
+                    etPsk.setText(clip)
+                    Toast.makeText(context, "Pasted into PSK", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                Toast.makeText(context, "Auto-filled $filled field(s) from clipboard", Toast.LENGTH_SHORT).show()
+            }
+        }
+        root.addView(
+            btnSmartPaste,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(darkCtx, 6) },
+        )
+
         root.addView(makeLabel("Tunnel Profile Name"))
         root.addView(etName)
         root.addView(makeLabel("Tunnel HTTPS URL"))
-        root.addView(etUrl)
+        root.addView(makeRowWithPaste(etUrl, "Paste") { clip ->
+            etUrl.setText(clip)
+            Toast.makeText(context, "Pasted URL", Toast.LENGTH_SHORT).show()
+        })
         root.addView(makeLabel("Relay PSK (64 hex chars)"))
-        root.addView(etPsk)
+        root.addView(makeRowWithPaste(etPsk, "Paste") { clip ->
+            val psk = Regex("\\b[0-9a-fA-F]{64}\\b").find(clip)?.value ?: clip
+            etPsk.setText(psk.trim())
+            Toast.makeText(context, "Pasted PSK (${psk.trim().length} chars)", Toast.LENGTH_SHORT).show()
+        })
         root.addView(makeLabel("Edge Token Headers (optional)"))
-        root.addView(etHeaders)
+        root.addView(makeRowWithPaste(etHeaders, "Paste") { clip ->
+            etHeaders.setText(clip)
+            Toast.makeText(context, "Pasted headers", Toast.LENGTH_SHORT).show()
+        })
 
         val builder = AlertDialog.Builder(darkCtx)
-            .setTitle(if (existing == null) "Add ZeroHop Tunnel" else "Edit ${existing.name}")
+            .setTitle(if (existing == null) "Add Zero Hop Tunnel" else "Edit ${existing.name}")
             .setView(ScrollView(darkCtx).apply { addView(root) })
             .setPositiveButton("Save & Connect") { _, _ ->
                 val headers = mutableListOf<EdgeHeader>()

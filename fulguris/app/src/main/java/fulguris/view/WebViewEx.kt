@@ -107,6 +107,23 @@ class WebViewEx : WebView {
                       var s = origToTimeString.call(this);
                       return s.replace(/GMT[+-]\d{4}( \([^)]*\))?/, gmtStr + " (" + tzLabel + ")");
                     };
+                    if (!window.__zeroHopTvHoverCss) {
+                      window.__zeroHopTvHoverCss = true;
+                      var injectHover = function() {
+                        try {
+                          if (!document.head || document.getElementById('__zhHoverCss')) return;
+                          var st = document.createElement('style');
+                          st.id = '__zhHoverCss';
+                          st.textContent = 'a:hover,button:hover,[role="button"]:hover,input:hover,select:hover,a:focus-visible,button:focus-visible{outline:2.5px solid #38bdf8 !important;outline-offset:2px !important;border-radius:4px !important;}';
+                          document.head.appendChild(st);
+                        } catch (_) {}
+                      };
+                      if (document.readyState === 'loading') {
+                        document.addEventListener('DOMContentLoaded', injectHover, { once: true });
+                      } else {
+                        injectHover();
+                      }
+                    }
                     if (!window.__zeroHopMediaHooked) {
                       window.__zeroHopMediaHooked = true;
                       var reportMedia = function() {
