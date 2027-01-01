@@ -19,10 +19,10 @@
 
 | Platform | Package | Direct Download / Pull | Requirements |
 | :--- | :--- | :---: | :--- |
-| 🤖 **Android Client** | **Gecko Browser (`GeckoHardened-Chromium.apk`)**<br/><sub>Full tabs, Desktop Mode, OTT Speed Dial, Multi-Tunnel Profiles, Video-Only Auto-PiP, Widevine L1 DRM & `/ws/mux` streaming</sub> | [![Download Android APK](https://img.shields.io/badge/Download-.APK_(Android)-22C55E?style=for-the-badge&logo=android&logoColor=white)](../../releases/latest/download/GeckoHardened-Chromium.apk) | Android 8.0+ (installs in place on updates) |
-| 💻 **Windows Client** | **Gecko Browser (`Gecko-Browser-windows-x64.exe`)**<br/><sub>Windowless single-app encrypted browser (no CMD window, embedded icon, built-in Settings & OTT Speed Dial)</sub> | [![Download Windows Client](https://img.shields.io/badge/Download-.EXE_(Windows)-16A34A?style=for-the-badge&logo=windows&logoColor=white)](../../releases/latest/download/Gecko-Browser-windows-x64.exe) | Windows 10 / 11 (64-bit) |
-| 🍎 **macOS (Apple Silicon)** | **Gecko Browser (`M1 / M2 / M3 / M4+`)**<br/><sub>Drag-to-Applications `.dmg` (`arm64`) with native icon & single-window encrypted browser</sub> | [![Download macOS Apple Silicon](https://img.shields.io/badge/Download-.DMG_(Apple_Silicon)-0F172A?style=for-the-badge&logo=apple&logoColor=white)](../../releases/latest/download/Gecko-Browser-macOS-AppleSilicon.dmg) | macOS 11+ (Apple Silicon) |
-| 🍎 **macOS (Intel)** | **Gecko Browser (Older Intel Macs)**<br/><sub>Drag-to-Applications `.dmg` (`x64`) with native icon & single-window encrypted browser</sub> | [![Download macOS Intel](https://img.shields.io/badge/Download-.DMG_(Intel_Mac)-334155?style=for-the-badge&logo=apple&logoColor=white)](../../releases/latest/download/Gecko-Browser-macOS-Intel.dmg) | macOS 11+ (Intel x86_64) |
+| 🤖 **Android Client** | **Zero Hop (`Zero-Hop-Android.apk`)**<br/><sub>Full tabs, Desktop Mode, OTT Speed Dial, Multi-Tunnel Profiles, Video-Only Auto-PiP, Widevine L1 DRM & `/ws/mux` streaming</sub> | [![Download Android APK](https://img.shields.io/badge/Download-.APK_(Android)-22C55E?style=for-the-badge&logo=android&logoColor=white)](../../releases/latest/download/Zero-Hop-Android.apk) | Android 8.0+ (installs in place on updates) |
+| 💻 **Windows Client** | **Zero Hop (`Zero-Hop-windows-x64.exe`)**<br/><sub>Windowless single-app encrypted browser (no CMD window, embedded icon, built-in Settings & OTT Speed Dial)</sub> | [![Download Windows Client](https://img.shields.io/badge/Download-.EXE_(Windows)-16A34A?style=for-the-badge&logo=windows&logoColor=white)](../../releases/latest/download/Zero-Hop-windows-x64.exe) | Windows 10 / 11 (64-bit) |
+| 🍎 **macOS (Apple Silicon)** | **Zero Hop (`M1 / M2 / M3 / M4+`)**<br/><sub>Drag-to-Applications `.dmg` (`arm64`) with native icon & single-window encrypted browser</sub> | [![Download macOS Apple Silicon](https://img.shields.io/badge/Download-.DMG_(Apple_Silicon)-0F172A?style=for-the-badge&logo=apple&logoColor=white)](../../releases/latest/download/Zero-Hop-macOS-AppleSilicon.dmg) | macOS 11+ (Apple Silicon) |
+| 🍎 **macOS (Intel)** | **Zero Hop (Older Intel Macs)**<br/><sub>Drag-to-Applications `.dmg` (`x64`) with native icon & single-window encrypted browser</sub> | [![Download macOS Intel](https://img.shields.io/badge/Download-.DMG_(Intel_Mac)-334155?style=for-the-badge&logo=apple&logoColor=white)](../../releases/latest/download/Zero-Hop-macOS-Intel.dmg) | macOS 11+ (Intel x86_64) |
 | 🪟 **Windows Service** | **Relay Executable & Auto-Start Service**<br/><sub>Double-click to install/auto-upgrade 24/7 `GeckoRelayService` + 30d/180d rotating logs</sub> | [![Download Windows EXE](https://img.shields.io/badge/Download-.EXE_(Windows_x64)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](../../releases/latest/download/gecko-relay-windows-x64.exe) | Windows 10 / 11 / Server (64-bit) |
 | 🐧 **Linux (x86_64)** | **Standalone Binary & `systemd` Service**<br/><sub>`sudo ./gecko-relay-linux-amd64 install` for 24/7 `systemd` auto-restart</sub> | [![Download Linux x64](https://img.shields.io/badge/Download-Linux_x86__64-FCC624?style=for-the-badge&logo=linux&logoColor=black)](../../releases/latest/download/gecko-relay-linux-amd64) | Ubuntu / Debian / Proxmox / RHEL (x64) |
 | 🐧 **Linux (ARM64)** | **Standalone ARM64 Binary & `systemd` Service**<br/><sub>For Raspberry Pi, Oracle Cloud ARM, or ARM64 servers</sub> | [![Download Linux ARM64](https://img.shields.io/badge/Download-Linux_ARM64-F59E0B?style=for-the-badge&logo=linux&logoColor=black)](../../releases/latest/download/gecko-relay-linux-arm64) | Linux `aarch64` / `arm64` |
@@ -72,7 +72,7 @@ flowchart LR
 
 #### Option B: Linux (`systemd` 24/7 Auto-Restart Service)
 ```bash
-curl -fLO https://github.com/f021930c/gecko-hardened-browser/releases/latest/download/gecko-relay-linux-amd64
+curl -fLO https://github.com/f021930c/zero-hop/releases/latest/download/gecko-relay-linux-amd64
 chmod +x gecko-relay-linux-amd64
 sudo ./gecko-relay-linux-amd64 install
 ```
@@ -80,7 +80,7 @@ sudo ./gecko-relay-linux-amd64 install
 
 #### Option C: Docker / Docker Compose (Multi-Arch `amd64` + `arm64`)
 ```bash
-curl -fLO https://github.com/f021930c/gecko-hardened-browser/releases/latest/download/docker-compose.yml
+curl -fLO https://github.com/f021930c/zero-hop/releases/latest/download/docker-compose.yml
 docker compose up -d
 docker logs gecko-relay
 ```
@@ -99,7 +99,7 @@ docker logs gecko-relay
 ---
 
 ### Step 3 — Configure ZeroHop on Android
-1. Install **[`GeckoHardened-Chromium.apk`](../../releases/latest/download/GeckoHardened-Chromium.apk)** on your phone and open **ZeroHop**. *(Future updates install cleanly in place without uninstalling.)*
+1. Install **[`Zero-Hop-Android.apk`](../../releases/latest/download/Zero-Hop-Android.apk)** on your phone and open **Zero Hop**. *(Future updates install cleanly in place without uninstalling.)*
 2. Tap **Tunnel** in the top bar → **`+ Add Tunnel`**:
    - **Profile Name:** e.g. `Home PC` (you can save multiple profiles; ZeroHop remembers and auto-reconnects to the last active tunnel on restart).
    - **Tunnel HTTPS URL:** `https://relay.yourdomain.com`

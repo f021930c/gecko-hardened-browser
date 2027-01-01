@@ -111,7 +111,7 @@ func NewDashboardHandler(zh *ZeroHopClient, store *ProfileStore, version string)
 
 const dashboardHTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Gecko Browser</title>
+<title>Zero Hop</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b101b'/%3E%3Cpath d='M32 8L12 17v15c0 13.5 8.5 24 20 28 11.5-4 20-14.5 20-28V17L32 8z' fill='%2310b981'/%3E%3Cpath d='M25 32l5 5 11-12' stroke='%23052e16' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"/>
 <style>
 :root{--bg:#070b14;--card:#111827;--card2:#0f172a;--muted:#94a3b8;--text:#f8fafc;--border:#1e293b;--green:#10b981;--blue:#38bdf8;--red:#ef4444;--amber:#f59e0b}
@@ -147,7 +147,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Robo
   <div class="header">
     <div class="brand">
       <svg width="34" height="34" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111827" stroke="#1e293b" stroke-width="2"/><path d="M32 10L14 18v14c0 12.2 7.8 21.8 18 25.5 10.2-3.7 18-13.3 18-25.5V18L32 10z" fill="#10b981"/><path d="M25 32l5 5 11-12" stroke="#052e16" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Gecko Browser <span class="ver">v__VERSION__</span>
+      Zero Hop <span class="ver">v__VERSION__</span>
     </div>
     <div class="pill"><span id="dot" class="dot"></span><span id="statusText">Connecting…</span></div>
   </div>

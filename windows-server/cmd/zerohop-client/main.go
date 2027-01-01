@@ -17,10 +17,10 @@ import (
 
 func main() {
 	noOpen := flag.Bool("no-open", false, "Run headless without launching the browser window")
-	uiAddr := flag.String("ui", "127.0.0.1:8790", "Local Gecko Browser home/settings listen address")
+	uiAddr := flag.String("ui", "127.0.0.1:8790", "Local Zero Hop home/settings listen address")
 	flag.Parse()
 
-	logger := log.New(io.Discard, "[GeckoBrowser] ", log.LstdFlags)
+	logger := log.New(io.Discard, "[ZeroHop] ", log.LstdFlags)
 	if *noOpen {
 		logger.SetOutput(os.Stdout)
 	}

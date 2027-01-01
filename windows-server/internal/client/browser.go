@@ -67,7 +67,7 @@ func LaunchHardenedBrowserCmd(socksPort int, startURL string) (*exec.Cmd, string
 	if startURL == "" {
 		startURL = "https://www.hotstar.com/in"
 	}
-	profileDir := filepath.Join(DefaultConfigDir(), "GeckoBrowserProfile")
+	profileDir := filepath.Join(DefaultConfigDir(), "ZeroHopBrowserProfile")
 	_ = os.MkdirAll(profileDir, 0o700)
 
 	args := []string{
