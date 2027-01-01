@@ -70,28 +70,33 @@ fun WebBrowserActivity.applyWindowInsets(view: View, windowInsets: WindowInsetsC
         bottomMargin = imeHeight
     }
 
+    // Always reserve the top status bar + cutout height so the ZeroHop/address toolbar
+    // NEVER overlaps the Android clock and battery icons (even if status bar visibility toggles).
+    // Fullscreen HTML5 video is mounted directly on decorView, so it remains true edge-to-edge.
+    val safeTop = maxOf(
+        insets.top,
+        windowInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars()).top,
+        cutout.top,
+    )
+
     iBinding.uiLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
         // Apply vertical margins for status and navigation bar to our UI layout
         // Thus the drawers are still showing below the status bar
-        topMargin = insets.top
+        topMargin = safeTop
         bottomMargin = insets.bottom + (gestureInsets.bottom * configPrefs.systemGestureClearance / 100).toInt()
-
-
-        //leftMargin = gestureInsets.left
-        //rightMargin = gestureInsets.right
     }
 
     iBinding.leftDrawerContent.updateLayoutParams<ViewGroup.MarginLayoutParams> {
         // Apply vertical margins for status and navigation bar to our drawer content
         // Thus drawer content does not overlap with system UI
-        topMargin = insets.top
+        topMargin = safeTop
         bottomMargin = insets.bottom
     }
 
     iBinding.rightDrawerContent.updateLayoutParams<ViewGroup.MarginLayoutParams> {
         // Apply vertical margins for status and navigation bar to our drawer content
         // Thus drawer content does not overlap with system UI
-        topMargin = insets.top
+        topMargin = safeTop
         bottomMargin = insets.bottom
     }
 }

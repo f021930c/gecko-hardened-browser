@@ -5185,6 +5185,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             view.setOnErrorListener(VideoCompletionListener())
             view.setOnCompletionListener(VideoCompletionListener())
         }
+        // In Desktop Mode, temporarily disable useWideViewPort while HTML5 video is fullscreen
+        // so Chromium renders the fullscreen player at 1.0x full screen instead of top-left scaled.
+        if (currentTab?.desktopMode == true) {
+            currentTab.webView?.settings?.useWideViewPort = false
+        }
         decorView.addView(fullscreenContainerView, COVER_SCREEN_PARAMS)
         fullscreenContainerView?.addView(customView, COVER_SCREEN_PARAMS)
         attachCursorOverlayToFullscreen(view)
@@ -5228,6 +5233,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         }
         Timber.d("onHideCustomView")
         currentTab.setVisibility(VISIBLE)
+        if (currentTab.desktopMode && configPrefs.desktopWidth != 100F) {
+            currentTab.webView?.settings?.useWideViewPort = true
+        }
         currentTab.requestFocus()
         try {
             customView?.keepScreenOn = false
@@ -5424,11 +5432,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Hide the ActionBar if we are in full-screen
      */
     override fun hideActionBar() {
-        // In Desktop Mode, collapsing the toolbar to GONE resizes WebView height on every
-        // scroll gesture, causing Chromium useWideViewPort to re-zoom jitterily.
-        if (isFullScreen && tabsManager.currentTab?.desktopMode != true) {
-            doHideToolBar()
-        }
+        // Keep the address bar permanently visible during scrolling (both mobile & desktop mode)
+        // so it never disappears when scrolling. Fullscreen video hides chrome via onShowCustomView.
     }
 
     /**
@@ -5470,15 +5475,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * HTML5 video fullscreen and app stop. A timeout of 0 disables the feature.
      */
     private fun scheduleHideToolBarTimeout() {
-        val timeoutSeconds = if (::searchView.isInitialized) configPrefs.hideToolBarTimeout.toInt() else 0
+        // Keep the address bar visible at all times while browsing.
         cancelHideToolBarTimeout()
-        if (timeoutSeconds <= 0) {
-            return
-        }
-        val timeoutMs = timeoutSeconds * 1000L
-        iHideToolBarTimeoutRunnable = Runnable {
-            hideToolBarOnTimeout()
-        }.also { mainHandler.postDelayed(it, timeoutMs) }
     }
 
     /**

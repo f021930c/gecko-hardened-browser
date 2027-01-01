@@ -122,12 +122,15 @@
         console.log("Fulguris: " + aString);
     }
 
-    // Register resize/load listeners only ONCE per document so repeated injections
+    // Register resize/load/fullscreen listeners only ONCE per document so repeated injections
     // never pile up listeners, and ignore height-only resizes (toolbar show/hide).
     if (!window.__fulgurisViewportHooked) {
         window.__fulgurisViewportHooked = true;
         var lastOrientationWidth = window.screen ? window.screen.width : window.innerWidth;
         window.addEventListener('resize', () => {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                return;
+            }
             var curW = window.screen ? window.screen.width : window.innerWidth;
             if (curW === lastOrientationWidth) {
                 return;
@@ -137,8 +140,24 @@
             main();
         });
         window.addEventListener('load', () => {
-            main();
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                main();
+            }
         });
+        var onFullscreenChange = () => {
+            var mv = document.querySelector('meta[name="viewport"][data-fulguris]');
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                // Reset to 1:1 device viewport while video is fullscreen so it fills 100% of screen
+                if (mv) {
+                    mv.setAttribute('content', 'width=device-width, initial-scale=1.0');
+                }
+            } else {
+                // Restore Desktop Mode viewport when exiting fullscreen
+                main();
+            }
+        };
+        document.addEventListener('fullscreenchange', onFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     }
 
 }

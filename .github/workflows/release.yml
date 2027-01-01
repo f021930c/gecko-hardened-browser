@@ -83,7 +83,7 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.4
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.5
 
   build-android:
     name: Build Hardened Fulguris Chromium Browser (.apk)
@@ -187,26 +187,23 @@ jobs:
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.11.4 / Latest)
+      - name: Publish Release (v2.11.5 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.11.4"
+            TAG_NAME="v2.11.5"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## ZeroHop v2.11.4 — Butter-Smooth Desktop Mode Scrolling + Live `/ws/mux` Audit Diagnostics
+          ## ZeroHop v2.11.5 — Fullscreen Desktop Video Fix, Status Bar Safe Area & Always-Visible Address Bar
 
-          ### What's Fixed in v2.11.4
-          - **Eliminated Remaining Desktop Mode Scroll Jitter:**
-            - Stopped `WebPageClient.applyDesktopModeIfNeeded()` from flipping `useWideViewPort` `false → true` twice on every page load.
-            - Deduplicated `SetMetaViewport.js` `resize`/`load` listeners, anchored desktop width to `screen.width`, and ignored height-only resizes.
-            - Locked toolbar visibility during Desktop Mode scrolling (`WebBrowserActivity.hideActionBar()`) so WebView height never changes mid-scroll (fullscreen video unaffected).
-          - **Live Transport Diagnostics in Audit:** Added `Transport: /ws/mux (N/M sockets, 4MiB window)` (or `/ws/tunnel fallback`) directly to the **Audit** report.
-          - **CI Upgrade:** Migrated GitHub Actions `setup-java` to `v5`.
-          - **In-Place Update:** Installs directly over `v2.11.3` (`com.geckohardened.chromium`) without uninstalling. (Only the Android APK needs updating.)
+          ### What's Fixed in v2.11.5
+          - **Fullscreen Video in Desktop Mode (`SetMetaViewport.js` + `WebBrowserActivity.kt`):** Resets viewport to `width=device-width, initial-scale=1.0` and disables `useWideViewPort` on `fullscreenchange` / `onShowCustomView` (restoring Desktop Mode cleanly on exit), so fullscreen video immediately fills 100% of the screen without needing a page refresh.
+          - **Status Bar Safe Area (`WebBrowserActivityInsets.kt`):** Reserves `maxOf(insets.top, statusBarsIgnoringVisibility.top, cutout.top)` on the browser UI layout so the top toolbar never overlaps the Android clock and battery icons (while fullscreen video still stays edge-to-edge).
+          - **Always-Visible Address Bar (`WebBrowserActivity.kt`):** Disabled scroll-hide and idle-timeout toolbar hiding so the address bar stays visible on both mobile and desktop mode (only hidden during fullscreen video).
+          - **In-Place Update:** Installs directly over `v2.11.4` (`com.geckohardened.chromium`) without uninstalling. (Only the Android APK needs updating.)
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
