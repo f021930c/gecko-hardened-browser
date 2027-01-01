@@ -53,40 +53,45 @@ func FindChromiumBrowser() (string, string, error) {
 			}
 		}
 	}
-	return "", "", errors.New("no Chrome, Edge, or Brave browser found — install Google Chrome or use the SOCKS5 proxy address manually")
+	return "", "", errors.New("no Chrome, Edge, or Brave browser found — install Google Chrome or Microsoft Edge")
 }
 
-// LaunchHardenedBrowser starts an isolated Chromium profile forced fail-closed through
-// ZeroHop's local SOCKS5 relay with remote DNS, WebRTC UDP block, and QUIC disabled.
-func LaunchHardenedBrowser(socksPort int, startURL string) (string, error) {
+// LaunchHardenedBrowserCmd starts ONE isolated Chromium browser window directly to Gecko Browser's
+// built-in Home/Settings/OTT page, forcing all external traffic fail-closed through the local SOCKS5 relay.
+// Returns the running *exec.Cmd so main() can wait for the browser to close and exit cleanly.
+func LaunchHardenedBrowserCmd(socksPort int, startURL string) (*exec.Cmd, string, error) {
 	name, binPath, err := FindChromiumBrowser()
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 	if startURL == "" {
 		startURL = "https://www.hotstar.com/in"
 	}
-	profileDir := filepath.Join(DefaultConfigDir(), "browser-profile")
+	profileDir := filepath.Join(DefaultConfigDir(), "GeckoBrowserProfile")
 	_ = os.MkdirAll(profileDir, 0o700)
 
 	args := []string{
 		"--user-data-dir=" + profileDir,
 		fmt.Sprintf("--proxy-server=socks5://127.0.0.1:%d", socksPort),
+		// Allow only the built-in local Gecko Browser Home/Settings page to load directly;
+		// every external domain goes 100% fail-closed through the encrypted SOCKS5 tunnel.
+		"--proxy-bypass-list=127.0.0.1;localhost",
 		"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
 		"--disable-quic",
 		"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
 		"--no-first-run",
 		"--no-default-browser-check",
+		"--homepage=" + startURL,
 		startURL,
 	}
 	cmd := exec.Command(binPath, args...)
 	if err := cmd.Start(); err != nil {
-		return "", fmt.Errorf("failed launching %s: %w", name, err)
+		return nil, "", fmt.Errorf("failed launching %s: %w", name, err)
 	}
-	return name, nil
+	return cmd, name, nil
 }
 
-// OpenDefaultURL opens the local ZeroHop Dashboard URL in the user's normal OS browser.
+// OpenDefaultURL is used only as a fallback if no Chromium browser is installed.
 func OpenDefaultURL(targetURL string) {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {

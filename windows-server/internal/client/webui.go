@@ -106,90 +106,107 @@ func NewDashboardHandler(zh *ZeroHopClient, store *ProfileStore, version string)
 		_ = json.NewEncoder(w).Encode(st)
 	})
 
-	mux.HandleFunc("/api/launch", func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			URL string `json:"url"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		name, err := LaunchHardenedBrowser(zh.SocksPort(), body.URL)
-		w.Header().Set("Content-Type", "application/json")
-		if err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
-		_ = json.NewEncoder(w).Encode(map[string]string{"browser": name})
-	})
-
 	return mux
 }
 
 const dashboardHTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>ZeroHop Desktop</title>
+<title>Gecko Browser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b101b'/%3E%3Cpath d='M32 8L12 17v15c0 13.5 8.5 24 20 28 11.5-4 20-14.5 20-28V17L32 8z' fill='%2310b981'/%3E%3Cpath d='M25 32l5 5 11-12' stroke='%23052e16' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"/>
 <style>
-:root{--bg:#0b101b;--card:#111827;--muted:#94a3b8;--text:#f1f5f9;--border:#1e293b;--accent:#22c55e;--blue:#38bdf8;--red:#ef4444}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding:24px}
-.wrap{max-width:780px;margin:0 auto}
-.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.brand{font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px}.ver{font-size:12px;color:var(--muted);background:var(--card);padding:3px 8px;border-radius:99px;border:1px solid var(--border)}
-.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;background:var(--card);border:1px solid var(--border);font-size:13px}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--red)}.dot.ok{background:var(--accent)}.dot.warn{background:#f59e0b}
-.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px}
-h2{margin:0 0 12px;font-size:15px;color:#cbd5e1}
-.btn{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:13.5px;color:#052e16;background:var(--accent)}
-.btn.sec{background:#1e293b;color:var(--text)}.btn.red{background:#7f1d1d;color:#fecaca}
-.ott{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
-.ott button{background:#1e293b;color:var(--text);border:1px solid #334155;border-radius:10px;padding:11px;font-weight:600;cursor:pointer}
-.ott button:hover{border-color:var(--blue)}
+:root{--bg:#070b14;--card:#111827;--card2:#0f172a;--muted:#94a3b8;--text:#f8fafc;--border:#1e293b;--green:#10b981;--blue:#38bdf8;--red:#ef4444;--amber:#f59e0b}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:radial-gradient(circle at top,#111c33 0%,var(--bg) 55%);color:var(--text);min-height:100vh;padding:28px 20px}
+.wrap{max-width:860px;margin:0 auto}
+.header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:800;letter-spacing:-0.02em}
+.ver{font-size:11.5px;font-weight:600;color:var(--muted);background:var(--card);padding:3px 9px;border-radius:99px;border:1px solid var(--border)}
+.pill{display:inline-flex;align-items:center;gap:9px;padding:8px 15px;border-radius:99px;background:rgba(17,24,39,.9);border:1px solid var(--border);font-size:13px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
+.dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}.dot.warn{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.search-box{display:flex;gap:10px;margin-bottom:22px}
+.search-box input{flex:1;background:rgba(17,24,39,.95);color:var(--text);border:1px solid #334155;border-radius:12px;padding:13px 16px;font-size:14.5px;outline:none}
+.search-box input:focus{border-color:var(--blue)}
+.btn{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-weight:600;font-size:13.5px;color:#052e16;background:var(--green);transition:.15s}
+.btn:hover{filter:brightness(1.08)}.btn.sec{background:#1e293b;color:var(--text);border:1px solid #334155}.btn.red{background:#7f1d1d;color:#fecaca}
+.ott-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:22px}
+.ott-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px 14px;border-radius:14px;background:rgba(17,24,39,.85);border:1px solid var(--border);color:var(--text);text-decoration:none;font-weight:600;font-size:14px;transition:.15s}
+.ott-card:hover{border-color:var(--blue);transform:translateY(-2px);background:#162033}
+.ott-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:#fff}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{padding:8px 14px;border-radius:9px;background:var(--card);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}
+.tab.active{background:#1e293b;color:var(--text);border-color:var(--blue)}
+.panel{background:rgba(17,24,39,.9);border:1px solid var(--border);border-radius:14px;padding:18px;display:none}
+.panel.active{display:block}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;color:var(--muted)}.grid b{color:var(--text)}
-input,textarea{width:100%;background:#0f172a;color:var(--text);border:1px solid #334155;border-radius:8px;padding:9px 10px;margin:4px 0 10px;font-size:13px}
-.prof{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;background:#0f172a;margin-bottom:8px;font-size:13px}
-.msg{font-size:12.5px;color:var(--blue);margin-top:8px;min-height:18px}
+.field{width:100%;background:var(--card2);color:var(--text);border:1px solid #334155;border-radius:9px;padding:10px 12px;margin:4px 0 10px;font-size:13px}
+.prof{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:9px;background:var(--card2);border:1px solid var(--border);margin-bottom:8px;font-size:13px}
+.hint{font-size:12px;color:var(--muted);margin-top:8px}
 </style></head><body>
 <div class="wrap">
-  <div class="top">
-    <div class="brand">ZeroHop Desktop <span class="ver">v__VERSION__</span></div>
-    <div class="pill"><span id="dot" class="dot"></span><span id="statusText">Loading…</span></div>
-  </div>
-
-  <div class="card">
-    <h2>Hardened Encrypted Browser (100% Widevine DRM • Zero Leaks)</h2>
-    <button class="btn" onclick="launch('https://www.hotstar.com/in')">Launch ZeroHop Browser</button>
-    <button class="btn sec" style="margin-left:8px" onclick="launch('https://ipleak.net/')">Check IP &amp; DNS Leaks</button>
-    <div class="ott">
-      <button onclick="launch('https://www.hotstar.com/in')">JioHotstar</button>
-      <button onclick="launch('https://www.sonyliv.com/')">SonyLIV</button>
-      <button onclick="launch('https://www.fancode.com/')">FanCode</button>
-      <button onclick="launch('https://www.zee5.com/')">ZEE5</button>
+  <div class="header">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111827" stroke="#1e293b" stroke-width="2"/><path d="M32 10L14 18v14c0 12.2 7.8 21.8 18 25.5 10.2-3.7 18-13.3 18-25.5V18L32 10z" fill="#10b981"/><path d="M25 32l5 5 11-12" stroke="#052e16" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Gecko Browser <span class="ver">v__VERSION__</span>
     </div>
-    <div id="launchMsg" class="msg"></div>
+    <div class="pill"><span id="dot" class="dot"></span><span id="statusText">Connecting…</span></div>
   </div>
 
-  <div class="card">
-    <h2>Live Telemetry &amp; Leak Canaries</h2>
-    <div class="grid" id="stats"></div>
+  <form class="search-box" onsubmit="return goUrl()">
+    <input id="urlInput" placeholder="Search Google or enter any website URL (100% encrypted via tunnel)…" autocomplete="off"/>
+    <button class="btn" type="submit">Go</button>
+  </form>
+
+  <div class="ott-grid">
+    <a class="ott-card" href="https://www.hotstar.com/in" target="_blank"><div class="ott-icon" style="background:linear-gradient(135deg,#0f172a,#1d4ed8)">JH</div>JioHotstar</a>
+    <a class="ott-card" href="https://www.sonyliv.com/" target="_blank"><div class="ott-icon" style="background:linear-gradient(135deg,#7c3aed,#db2777)">SL</div>SonyLIV</a>
+    <a class="ott-card" href="https://www.fancode.com/" target="_blank"><div class="ott-icon" style="background:linear-gradient(135deg,#ea580c,#f59e0b)">FC</div>FanCode</a>
+    <a class="ott-card" href="https://www.zee5.com/" target="_blank"><div class="ott-icon" style="background:linear-gradient(135deg,#4f46e5,#9333ea)">Z5</div>ZEE5</a>
   </div>
 
-  <div class="card">
-    <h2>Tunnel Profiles</h2>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('tunnels',this)">Tunnel Settings</button>
+    <button class="tab" onclick="showTab('audit',this)">Security &amp; Leak Audit</button>
+    <a class="tab" href="https://ipleak.net/" target="_blank" style="text-decoration:none">Test IP &amp; DNS Leak ↗</a>
+  </div>
+
+  <div id="tab-tunnels" class="panel active">
     <div id="profileList"></div>
-    <h2 style="margin-top:14px">Add / Update Tunnel</h2>
-    <input id="pName" placeholder="Profile Name (e.g. Goa Home PC)"/>
-    <input id="pUrl" placeholder="Tunnel HTTPS URL (e.g. https://browser.example.com)"/>
-    <input id="pPsk" type="password" placeholder="64-hex Relay PSK"/>
-    <textarea id="pHdrs" rows="2" placeholder="Optional Edge Headers (Header-Name: value, one per line)"></textarea>
+    <div style="margin-top:14px;font-weight:600;font-size:13.5px;color:#cbd5e1">Add / Update Tunnel Profile</div>
+    <input class="field" id="pName" placeholder="Profile Name (e.g. Goa Home PC)"/>
+    <input class="field" id="pUrl" placeholder="Tunnel HTTPS URL (e.g. https://browser.example.com)"/>
+    <input class="field" id="pPsk" type="password" placeholder="64-hex Relay PSK"/>
+    <textarea class="field" id="pHdrs" rows="2" placeholder="Optional Edge Headers (Header-Name: value, one per line)"></textarea>
     <button class="btn" onclick="saveProfile()">Save &amp; Connect</button>
+    <div class="hint">All browsing in this window is fail-closed through your encrypted tunnel with remote DNS, WebRTC blocked, and QUIC disabled. Close this browser window when done to disconnect cleanly.</div>
+  </div>
+
+  <div id="tab-audit" class="panel">
+    <div class="grid" id="stats"></div>
   </div>
 </div>
 <script>
+function showTab(id,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+function goUrl(){
+  let q = document.getElementById('urlInput').value.trim();
+  if(!q) return false;
+  let u = /^https?:\/\//i.test(q) ? q : (q.includes('.') && !q.includes(' ') ? 'https://'+q : 'https://www.google.com/search?q='+encodeURIComponent(q));
+  window.open(u, '_blank');
+  document.getElementById('urlInput').value = '';
+  return false;
+}
 async function refresh(){
   const s = await (await fetch('/api/status')).json();
   const dot = document.getElementById('dot');
   dot.className = 'dot ' + (s.state==='connected'?'ok':s.state==='connecting'?'warn':'');
   document.getElementById('statusText').textContent = s.state==='connected'
     ? (s.profile_name||'Connected') + ' • ' + s.rtt_ms + ' ms • Exit ' + s.exit_ip
-    : (s.state==='connecting' ? 'Connecting…' : (s.error || 'Disconnected'));
+    : (s.state==='connecting' ? 'Connecting…' : (s.error || 'Unconfigured — Add Tunnel Below'));
   document.getElementById('stats').innerHTML =
     '<div>Transport: <b>'+s.transport+'</b></div>'+
     '<div>Local SOCKS5: <b>127.0.0.1:'+s.socks_port+'</b></div>'+
@@ -201,7 +218,7 @@ async function refresh(){
 async function loadProfiles(){
   const st = await (await fetch('/api/profiles')).json();
   const el = document.getElementById('profileList');
-  if(!st.profiles || !st.profiles.length){ el.innerHTML='<div style="color:#94a3b8;font-size:13px">No tunnel configured yet. Add one below.</div>'; return; }
+  if(!st.profiles || !st.profiles.length){ el.innerHTML='<div style="color:#94a3b8;font-size:13px">No tunnel configured yet. Add one below to start browsing.</div>'; return; }
   el.innerHTML = st.profiles.map(p =>
     '<div class="prof"><div><b>'+(p.id===st.active_id?'● ':'○ ')+p.name+'</b> <span style="color:#94a3b8">('+p.server_url+')</span></div>'+
     '<div><button class="btn sec" style="padding:5px 10px" onclick="selectProf(\''+p.id+'\')">Use</button> '+
@@ -223,10 +240,5 @@ async function saveProfile(){
 }
 async function selectProf(id){ await fetch('/api/profiles/select',{method:'POST',body:JSON.stringify({id})}); await loadProfiles(); await refresh(); }
 async function delProf(id){ await fetch('/api/profiles/delete',{method:'POST',body:JSON.stringify({id})}); await loadProfiles(); await refresh(); }
-async function launch(url){
-  const r = await fetch('/api/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
-  const d = await r.json();
-  document.getElementById('launchMsg').textContent = d.error ? ('Error: '+d.error) : ('Launched isolated hardened '+d.browser+' → '+url);
-}
 loadProfiles(); refresh(); setInterval(refresh, 2500);
 </script></body></html>`

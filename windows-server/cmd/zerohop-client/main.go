@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -15,18 +16,22 @@ import (
 )
 
 func main() {
-	noOpen := flag.Bool("no-open", false, "Do not auto-open the local ZeroHop dashboard")
-	uiAddr := flag.String("ui", "127.0.0.1:8790", "Local dashboard listen address")
+	noOpen := flag.Bool("no-open", false, "Run headless without launching the browser window")
+	uiAddr := flag.String("ui", "127.0.0.1:8790", "Local Gecko Browser home/settings listen address")
 	flag.Parse()
 
-	logger := log.New(os.Stdout, "[ZeroHop] ", log.LstdFlags)
+	logger := log.New(io.Discard, "[GeckoBrowser] ", log.LstdFlags)
+	if *noOpen {
+		logger.SetOutput(os.Stdout)
+	}
+
 	store := client.NewProfileStore("")
 	zh := client.NewZeroHopClient(logger)
 	defer zh.Close()
 
 	socksPort, err := zh.StartSocks5()
 	if err != nil {
-		logger.Fatalf("failed to start local SOCKS5 relay: %v", err)
+		log.Fatalf("failed to start local SOCKS5 relay: %v", err)
 	}
 
 	st := store.Load()
@@ -36,37 +41,45 @@ func main() {
 
 	ln, err := net.Listen("tcp", *uiAddr)
 	if err != nil {
-		// Fall back to any free loopback port if 8790 is busy
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
-			logger.Fatalf("failed to start dashboard listener: %v", err)
+			log.Fatalf("failed to start home/settings listener: %v", err)
 		}
 	}
-	dashURL := fmt.Sprintf("http://%s", ln.Addr().String())
-
-	fmt.Println("================================================================")
-	fmt.Printf("  ZeroHop Desktop Client v%s\n", server.ServerVersion)
-	fmt.Println("================================================================")
-	fmt.Printf("  Dashboard   : %s\n", dashURL)
-	fmt.Printf("  Local SOCKS5: socks5://127.0.0.1:%d (Remote DNS + Fail-Closed)\n", socksPort)
-	fmt.Println("----------------------------------------------------------------")
-	fmt.Println("  Keep this window running while browsing. Press Ctrl+C to quit.")
-	fmt.Println("================================================================")
+	dashURL := fmt.Sprintf("http://%s/", ln.Addr().String())
 
 	srv := &http.Server{Handler: client.NewDashboardHandler(zh, store, server.ServerVersion)}
 	go func() {
-		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
-			logger.Printf("dashboard stopped: %v", err)
-		}
+		_ = srv.Serve(ln)
 	}()
-
-	if !*noOpen {
-		client.OpenDefaultURL(dashURL)
-	}
+	defer srv.Close()
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
-	<-sigCh
-	logger.Println("Shutting down ZeroHop Desktop...")
-	_ = srv.Close()
+
+	if *noOpen {
+		fmt.Printf("Gecko Browser v%s headless mode | Home: %s | SOCKS5: 127.0.0.1:%d\n",
+			server.ServerVersion, dashURL, socksPort)
+		<-sigCh
+		return
+	}
+
+	// Single-app flow: launch ONE isolated hardened Chromium window directly to Gecko Browser's
+	// built-in Home/Settings/OTT page, and cleanly exit when the user closes that window.
+	cmd, _, err := client.LaunchHardenedBrowserCmd(socksPort, dashURL)
+	if err != nil {
+		client.OpenDefaultURL(dashURL)
+		<-sigCh
+		return
+	}
+
+	doneCh := make(chan error, 1)
+	go func() {
+		doneCh <- cmd.Wait()
+	}()
+
+	select {
+	case <-doneCh:
+	case <-sigCh:
+	}
 }
