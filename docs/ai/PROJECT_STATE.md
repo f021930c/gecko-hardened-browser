@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.11.5` Fullscreen Desktop Video Fix, Status Bar Safe Area & Always-Visible Address Bar
+## 1. Current Milestone: `v2.12.0` Windows & macOS (Apple Silicon + Intel) Desktop Clients + Android Status Bar Fix
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,8 @@
 | **ZeroHop Chromium Browser (PRIMARY)** | `fulguris/` | Done | Hardened `Slion/Fulguris` (`fdroid`, zero Firebase, `com.geckohardened.chromium`): fail-closed `ProxyController`, Widevine L1 + RMKSA `NotSupportedError` fallback, `document_start` WebRTC/Timezone lock, OTT AdBlock bypass, live DRM/Video/HTTP Audit logger, Multi-Tunnel Profiles, OTT Speed Dial, Video-Only Auto-PiP, smooth Desktop Mode |
 | **Firefox Reference Browser (ON HOLD)** | `android-app/app/` | On Hold | Frozen at `v2.3.5` as fallback; kept in repo unmodified |
 
-## 2. Key Milestones & Decisions (`v2.6.0` – `v2.11.5`)
+## 2. Key Milestones & Decisions (`v2.6.0` – `v2.12.0`)
+- **Windows & macOS Desktop Clients + Android Status Bar Always Visible (`v2.12.0`):** Added native Go ZeroHop Desktop Client (`windows-server/cmd/zerohop-client` + `internal/client/`) supporting `/ws/mux` (4 MiB credit flow control) + `/ws/tunnel` fallback, local loopback SOCKS5 (`ATYP` DNS-leak canary + SSRF guard), Multi-Tunnel Profiles, local dark-mode dashboard (`127.0.0.1:8790`), and 1-click isolated hardened Chrome/Edge/Brave launcher (`--host-resolver-rules`, `--disable-quic`, `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`). Packaged in CI as `ZeroHop-Client-windows-x64.exe`, `ZeroHop-Client-macOS-AppleSilicon.dmg` (`arm64`), and `ZeroHop-Client-macOS-Intel.dmg` (`amd64`). Fixed Android `setFullscreenIfNeeded()` hiding the status bar (`FLAG_FULLSCREEN`) so clock & battery always remain visible with original background while browsing.
 - **Fullscreen Desktop Video, Status Bar Safe Area & Always-Visible Address Bar (`v2.11.5`):** Reset viewport (`width=device-width, initial-scale=1.0`) and `useWideViewPort=false` during HTML5 fullscreen (`SetMetaViewport.js` + `WebBrowserActivity.onShowCustomView`, restored on exit) so Desktop Mode fullscreen video fills 100% of screen without refresh; reserved `statusBarsIgnoringVisibility.top` + `cutout.top` in `WebBrowserActivityInsets.kt` so the top toolbar never overlaps clock/battery; disabled scroll/timeout toolbar auto-hide so the address bar stays always visible.
 - **Butter-Smooth Desktop Mode Scrolling + Mux Audit Stats (`v2.11.4`):** Eliminated all remaining Desktop Mode scroll jitter (`WebPageClient.applyDesktopModeIfNeeded` only flips `useWideViewPort` on actual change; `SetMetaViewport.js` deduplicates listeners, anchors width to `screen.width`, and ignores height-only resizes; `WebBrowserActivity.hideActionBar` avoids collapsing toolbar to `GONE` in Desktop Mode so WebView height stays locked during scroll). Added live `/ws/mux` transport summary to **Audit** and upgraded CI `setup-java` to `v5`.
 - **Widevine EME `NotSupportedError` Auto-Fallback (`v2.11.3`):** Live Audit logger captured `RMKSA ERR com.widevine.alpha: NotSupportedError` on Newly Added English JioHotstar titles (`ERR_PB_1442`). Added progressive fallback in `WebViewEx.kt` (leaves working calls untouched; on `NotSupportedError`, retries with `distinctiveIdentifier: "optional"` for Android WebView `PROTECTED_MEDIA_ID`, then relaxes `robustness`/`encryptionScheme`) + logs requested EME configs in Audit.
@@ -26,5 +27,5 @@
 
 ## 3. GitHub Repository, Releases & Maintainer Setup
 - **Repository:** `https://github.com/f021930c/gecko-hardened-browser` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-Chromium.apk`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.11.5` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `GeckoHardened-Chromium.apk`, `ZeroHop-Client-windows-x64.exe`, `ZeroHop-Client-macOS-AppleSilicon.dmg`, `ZeroHop-Client-macOS-Intel.dmg`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/gecko-relay:latest` (`v2.12.0` / `latest`).
 - **Maintainer Mac Token Optimization:** **RTK (`v1.4.0`)** is active globally via `~/.gemini/config/plugins/rtk/hooks.json` (`PreToolUse` auto-rewriting shell commands for Antigravity + VS Code) and `~/.copilot/hooks/rtk-rewrite.json`, with `~/.local/bin/rtk-setup-remote <host>` for Remote-SSH Linux servers (idle Headroom proxy/MCP removed). Remind the user to run `/compact` after major milestones when a chat gets long.

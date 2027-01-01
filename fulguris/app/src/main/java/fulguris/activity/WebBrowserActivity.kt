@@ -5351,10 +5351,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
 
 
     /**
-     * Hide the status bar according to orientation and user preferences
+     * Always keep the Android status bar (clock & battery with original background) visible
+     * while browsing. Only fullscreen HTML5 video (onShowCustomView) hides the status bar.
      */
     private fun setFullscreenIfNeeded() {
-        setFullscreen(configPrefs.hideStatusBar, false)
+        setFullscreen(false, false)
     }
 
 
@@ -5392,6 +5393,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             decor.systemUiVisibility = decor.systemUiVisibility and fullScreenFlags.inv()
+            androidx.core.view.WindowCompat.getInsetsController(window, decor)
+                .show(WindowInsetsCompat.Type.statusBars())
             statusBarHidden = false
         }
 

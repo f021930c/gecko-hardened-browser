@@ -33,13 +33,16 @@ jobs:
           GOOS=linux GOARCH=arm64 go vet ./...
           go test -race -v ./...
 
-      - name: Cross-compile Windows & Linux service binaries
+      - name: Cross-compile Windows & Linux relay services + Windows Desktop Client
         working-directory: windows-server
         run: |
           mkdir -p dist
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build \
             -trimpath -ldflags="-s -w" \
             -o dist/gecko-relay-windows-x64.exe ./cmd/gecko-relay
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build \
+            -trimpath -ldflags="-s -w" \
+            -o dist/ZeroHop-Client-windows-x64.exe ./cmd/zerohop-client
           GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build \
             -trimpath -ldflags="-s -w" \
             -o dist/gecko-relay-linux-amd64 ./cmd/gecko-relay
@@ -83,7 +86,73 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.11.5
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.12.0
+
+  build-macos-clients:
+    name: Build macOS Desktop Installers (Apple Silicon & Intel .dmg)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: windows-server/go.mod
+          cache-dependency-path: windows-server/go.sum
+
+      - name: Build Apple Silicon (arm64) & Intel (x64) .dmg installers
+        working-directory: windows-server
+        run: |
+          mkdir -p mac-dist
+          build_dmg() {
+            local ARCH="$1"
+            local OUT_NAME="$2"
+            local STAGE="mac-stage-${ARCH}"
+            rm -rf "$STAGE"
+            mkdir -p "$STAGE/ZeroHop.app/Contents/MacOS" "$STAGE/ZeroHop.app/Contents/Resources"
+
+            GOOS=darwin GOARCH="$ARCH" CGO_ENABLED=0 go build \
+              -trimpath -ldflags="-s -w" \
+              -o "$STAGE/ZeroHop.app/Contents/MacOS/zerohop-client" ./cmd/zerohop-client
+
+            cat > "$STAGE/ZeroHop.app/Contents/MacOS/ZeroHop" << 'LAUNCHER'
+          #!/bin/bash
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          exec "$DIR/zerohop-client"
+          LAUNCHER
+            chmod +x "$STAGE/ZeroHop.app/Contents/MacOS/ZeroHop" "$STAGE/ZeroHop.app/Contents/MacOS/zerohop-client"
+
+            cat > "$STAGE/ZeroHop.app/Contents/Info.plist" << 'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>ZeroHop</string>
+            <key>CFBundleDisplayName</key><string>ZeroHop</string>
+            <key>CFBundleIdentifier</key><string>com.geckohardened.zerohop.desktop</string>
+            <key>CFBundleVersion</key><string>2.12.0</string>
+            <key>CFBundleShortVersionString</key><string>2.12.0</string>
+            <key>CFBundleExecutable</key><string>ZeroHop</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+          </dict>
+          </plist>
+          PLIST
+
+            codesign --force --deep --sign - "$STAGE/ZeroHop.app" || true
+            ln -s /Applications "$STAGE/Applications"
+            hdiutil create -volname "ZeroHop" -srcfolder "$STAGE" -ov -format UDZO "mac-dist/${OUT_NAME}"
+          }
+
+          build_dmg arm64 "ZeroHop-Client-macOS-AppleSilicon.dmg"
+          build_dmg amd64 "ZeroHop-Client-macOS-Intel.dmg"
+
+      - name: Upload macOS DMG artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-clients
+          path: windows-server/mac-dist/*.dmg
 
   build-android:
     name: Build Hardened Fulguris Chromium Browser (.apk)
@@ -162,13 +231,19 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release Downloads
-    needs: [ build-servers, build-docker, build-android ]
+    needs: [ build-servers, build-docker, build-macos-clients, build-android ]
     runs-on: ubuntu-latest
     steps:
-      - name: Download server artifacts
+      - name: Download server & Windows client artifacts
         uses: actions/download-artifact@v4
         with:
           name: server-binaries
+          path: release-assets
+
+      - name: Download macOS DMG artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-clients
           path: release-assets
 
       - name: Download Android APK artifacts
@@ -184,34 +259,40 @@ jobs:
             gecko-relay-windows-x64.exe \
             gecko-relay-linux-amd64 \
             gecko-relay-linux-arm64 \
+            ZeroHop-Client-windows-x64.exe \
+            ZeroHop-Client-macOS-AppleSilicon.dmg \
+            ZeroHop-Client-macOS-Intel.dmg \
             GeckoHardened-Chromium.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.11.5 / Latest)
+      - name: Publish Release (v2.12.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.11.5"
+            TAG_NAME="v2.12.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## ZeroHop v2.11.5 — Fullscreen Desktop Video Fix, Status Bar Safe Area & Always-Visible Address Bar
+          ## ZeroHop v2.12.0 — Windows & macOS (Apple Silicon + Intel) Desktop Clients + Android Status Bar Fix
 
-          ### What's Fixed in v2.11.5
-          - **Fullscreen Video in Desktop Mode (`SetMetaViewport.js` + `WebBrowserActivity.kt`):** Resets viewport to `width=device-width, initial-scale=1.0` and disables `useWideViewPort` on `fullscreenchange` / `onShowCustomView` (restoring Desktop Mode cleanly on exit), so fullscreen video immediately fills 100% of the screen without needing a page refresh.
-          - **Status Bar Safe Area (`WebBrowserActivityInsets.kt`):** Reserves `maxOf(insets.top, statusBarsIgnoringVisibility.top, cutout.top)` on the browser UI layout so the top toolbar never overlaps the Android clock and battery icons (while fullscreen video still stays edge-to-edge).
-          - **Always-Visible Address Bar (`WebBrowserActivity.kt`):** Disabled scroll-hide and idle-timeout toolbar hiding so the address bar stays visible on both mobile and desktop mode (only hidden during fullscreen video).
-          - **In-Place Update:** Installs directly over `v2.11.4` (`com.geckohardened.chromium`) without uninstalling. (Only the Android APK needs updating.)
+          ### What's New in v2.12.0
+          - **New ZeroHop Desktop Clients (Windows `.exe` + macOS `.dmg` for M1/M2/M3/M4 & Intel Macs):**
+            - Native encrypted `/ws/mux` + AES-256-GCM loopback SOCKS5 client with 4 MiB credit flow control, Multi-Tunnel Profiles, live RTT/Exit IP/DNS-leak canary dashboard (`http://127.0.0.1:8790`), and **1-click Launch ZeroHop Browser** (launches an isolated Chrome/Edge/Brave profile with forced remote DNS, WebRTC & QUIC blocked, and 100% native Widevine 1080p/4K DRM for JioHotstar, SonyLIV, ZEE5, and FanCode).
+          - **Android Status Bar Always Visible (`WebBrowserActivity.kt`):**
+            - Fixed `setFullscreenIfNeeded()` hiding the Android clock and battery icons via `FLAG_FULLSCREEN`. The status bar now stays permanently visible with its original top background while browsing (only hidden during fullscreen video).
+          - **In-Place Update:** Android APK installs directly over `v2.11.5` (`com.geckohardened.chromium`) without uninstalling.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
-          | **Android Chromium** | **`GeckoHardened-Chromium.apk`** | **Recommended** full-featured Fulguris Chromium browser (`com.geckohardened.chromium`) |
-          | **Windows (x64)** | **`gecko-relay-windows-x64.exe`** | Double-click auto-installing 24/7 Windows Service |
-          | **Linux (x64)** | **`gecko-relay-linux-amd64`** | Standalone Linux x86_64 binary (`sudo ./gecko-relay-linux-amd64 install` for `systemd`) |
-          | **Linux (ARM64)** | **`gecko-relay-linux-arm64`** | Standalone Linux ARM64 binary (Raspberry Pi / Oracle ARM / ARM VPS) |
-          | **Docker (Multi-Arch)** | `ghcr.io/f021930c/gecko-relay:latest` | Self-healing Docker container (`docker-compose.yml` attached below) |
+          | **Android Client** | **`GeckoHardened-Chromium.apk`** | ZeroHop hardened Chromium browser (`com.geckohardened.chromium`) |
+          | **Windows Client** | **`ZeroHop-Client-windows-x64.exe`** | ZeroHop Desktop Client for Windows 10/11 (x64) |
+          | **macOS Client (Apple Silicon)** | **`ZeroHop-Client-macOS-AppleSilicon.dmg`** | Drag-to-Applications installer for M1 / M2 / M3 / M4+ Macs (`arm64`) |
+          | **macOS Client (Intel)** | **`ZeroHop-Client-macOS-Intel.dmg`** | Drag-to-Applications installer for older Intel Macs (`x64`) |
+          | **Windows Server** | **`gecko-relay-windows-x64.exe`** | Double-click auto-installing 24/7 Windows Service |
+          | **Linux Server (x64 / ARM64)** | **`gecko-relay-linux-amd64`** / **`arm64`** | Standalone Linux `systemd` binaries |
+          | **Docker Server (Multi-Arch)** | `ghcr.io/f021930c/gecko-relay:latest` | Self-healing Docker container (`docker-compose.yml` attached below) |
           EOF
 
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -219,6 +300,9 @@ jobs:
               release-assets/gecko-relay-windows-x64.exe \
               release-assets/gecko-relay-linux-amd64 \
               release-assets/gecko-relay-linux-arm64 \
+              release-assets/ZeroHop-Client-windows-x64.exe \
+              release-assets/ZeroHop-Client-macOS-AppleSilicon.dmg \
+              release-assets/ZeroHop-Client-macOS-Intel.dmg \
               release-assets/GeckoHardened-Chromium.apk \
               release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
@@ -229,10 +313,13 @@ jobs:
               release-assets/gecko-relay-windows-x64.exe \
               release-assets/gecko-relay-linux-amd64 \
               release-assets/gecko-relay-linux-arm64 \
+              release-assets/ZeroHop-Client-windows-x64.exe \
+              release-assets/ZeroHop-Client-macOS-AppleSilicon.dmg \
+              release-assets/ZeroHop-Client-macOS-Intel.dmg \
               release-assets/GeckoHardened-Chromium.apk \
               release-assets/docker-compose.yml \
               release-assets/SHA256SUMS.txt \
-              --title "GeckoHardened $TAG_NAME — Fulguris Chromium Android + Windows, Linux & Docker Relay" \
+              --title "ZeroHop $TAG_NAME — Android, Windows & macOS Clients + Multi-OS Relay" \
               --notes-file release-notes.md \
               --latest \
               --repo "$GITHUB_REPOSITORY"
