@@ -134,7 +134,7 @@ class DomainPreferences constructor(
      * True if desktop mode should be enabled by default for new tabs, false otherwise.
      */
     var desktopModeOverride by preferences.booleanPreference(R.string.pref_key_desktop_mode_override, false)
-    var desktopModeLocal by preferences.booleanPreference(R.string.pref_key_desktop_mode, false)
+    var desktopModeLocal by preferences.booleanPreference(R.string.pref_key_desktop_mode, true)
     val desktopMode: Boolean get() {
         val override = desktopModeOverride
         val local = desktopModeLocal

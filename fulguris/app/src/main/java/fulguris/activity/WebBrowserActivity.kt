@@ -279,7 +279,8 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         override val hotkeyEnabled: Boolean get() = userPreferences.cursorHotkeyEnabled
         override val speed: Float get() = userPreferences.cursorSpeed
         override val acceleration: Float get() = userPreferences.cursorAcceleration
-        override val fadeTimeoutSec: Float get() = userPreferences.cursorFadeTimeoutSec
+        // On Google TV, never auto-fade the mouse pointer so it stays visible on Desktop View
+        override val fadeTimeoutSec: Float get() = if (isTvDevice()) 0F else userPreferences.cursorFadeTimeoutSec
         override val actionHoldSec: Float get() = userPreferences.cursorActionHoldSec
         override val minActionHoldSec: Float get() = 0.5F
     }
@@ -338,12 +339,27 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
     private fun setupRelayStatusHeader() {
         val relay = com.geckohardened.chromium.ChromiumRelayController.get(this)
         val isTv = isTvDevice()
+        // One-time v2.14.2 migration: enable Desktop Mode by default (user can still uncheck it later)
+        val zhPrefs = getSharedPreferences("zerohop_migrations", Context.MODE_PRIVATE)
+        if (!zhPrefs.getBoolean("desktop_default_v2142", false)) {
+            zhPrefs.edit().putBoolean("desktop_default_v2142", true).apply()
+            fulguris.settings.preferences.DomainPreferences(this, "").desktopModeLocal = true
+            tabsManager.doOnceAfterInitialization {
+                tabsManager.allTabs.forEach { tab ->
+                    if (!tab.desktopMode) {
+                        tab.desktopMode = true
+                        tab.reload()
+                    }
+                }
+            }
+        }
+
         if (isTv) {
             iBinding.btnRelayMouse.visibility = View.VISIBLE
             iBinding.btnRelayPip.visibility = View.GONE
             val tvMinH = (44 * resources.displayMetrics.density).toInt()
             val tvPadH = (16 * resources.displayMetrics.density).toInt()
-            val tvPadV = (8 * resources.displayMetrics.density).toInt()
+            val tvPadV = (9 * resources.displayMetrics.density).toInt()
             iBinding.relayStatusPill.minimumHeight = tvMinH
             iBinding.relayStatusText.textSize = 14.5f
             listOf(iBinding.btnRelayMouse, iBinding.btnRelayAudit, iBinding.btnRelayTunnel).forEach { b ->
@@ -354,8 +370,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             iBinding.btnRelayMouse.setOnClickListener {
                 toggleCursor()
             }
-            mainHandler.post {
+            // Wait until root layout is measured so the TV cursor starts centered and stays visible
+            iBinding.coordinatorLayout.post {
                 if (!isCursorOn()) toggleCursor()
+                if (::iCursorController.isInitialized) iCursorController.resumeCursor()
                 updateMouseButtonUi(isCursorOn())
             }
         }

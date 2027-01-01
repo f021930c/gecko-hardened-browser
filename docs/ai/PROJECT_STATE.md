@@ -2,7 +2,7 @@
 
 > **Read this first** in new AI sessions alongside [../../AGENTS.md](../../AGENTS.md). Keep under 120 lines and update after completing tasks.
 
-## 1. Current Milestone: `v2.14.1` Google TV Clipboard Paste, Unclipped Big Toolbar & High-Visibility Mouse Pointer
+## 1. Current Milestone: `v2.14.2` Unclipped Phone/TV Top Bar, Always-Visible TV Mouse Cursor & Default Desktop View
 
 | Component | Path | Status | Verification |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,8 @@
 | **ZeroHop Chromium Browser (PRIMARY)** | `fulguris/` | Done | Hardened `Slion/Fulguris` (`fdroid`, zero Firebase, `com.geckohardened.chromium`): fail-closed `ProxyController`, Widevine L1 + RMKSA `NotSupportedError` fallback, `document_start` WebRTC/Timezone lock, OTT AdBlock bypass, live DRM/Video/HTTP Audit logger, Multi-Tunnel Profiles, OTT Speed Dial, Video-Only Auto-PiP, smooth Desktop Mode |
 | **Firefox Reference Browser (ON HOLD)** | `android-app/app/` | On Hold | Frozen at `v2.3.5` as fallback; kept in repo unmodified |
 
-## 2. Key Milestones & Decisions (`v2.6.0` – `v2.14.1`)
+## 2. Key Milestones & Decisions (`v2.6.0` – `v2.14.2`)
+- **Unclipped Phone/TV Top Bar, Always-On TV Mouse Cursor & Default Desktop Mode (`v2.14.2`):** Replaced Material `Button` widgets in `relayHeaderBar` (`activity_main.xml`) with `TextView` pills (`includeFontPadding=false`, `gravity=center`) eliminating vertical text clipping on phones & TVs; set `fadeTimeoutSec = 0F` on TV + post-layout cursor init so the TV mouse pointer stays always visible on Desktop View; defaulted `DomainPreferences.desktopModeLocal = true` + one-time `desktop_default_v2142` migration (user can still uncheck anytime).
 - **Google TV Clipboard Paste, Bigger Unclipped Toolbar & Pointer Polish (`v2.14.1`):** Added smart 1-tap `Paste URL & PSK from Clipboard` + per-field `Paste` buttons in `ChromiumDialogs.kt`; expanded `relayHeaderBar` (`wrap_content` + `44dp`/`14.5sp` TV scaling) so text is never clipped; enlarged `CursorView` to `50dp` with sky-blue click-tip targeting ring; injected `#38bdf8` hover/focus highlight CSS on web links, buttons, and bookmarks in `WebViewEx.kt`.
 - **Google TV / Android TV App & Mobile Status Bar Polish (`v2.14.0`):** Auto-detects Google TV (`FEATURE_LEANBACK` / `UI_MODE_TYPE_TELEVISION`) to default all tabs to **Desktop Mode** (`WebPageTab.kt`), auto-enable the built-in D-pad virtual mouse cursor (`CursorController`), expose a dedicated `Mouse ●` toggle button + high-contrast D-pad focus selector (`tv_focus_pill.xml`) in the top Zero Hop bar, and publish `Zero-Hop-GoogleTV.apk` alongside `Zero-Hop-Android.apk`. Explicitly set default dark status bar background (`#0B101B`) with light icons on mobile so clock & battery stay crisp and never covered.
 - **Unified `Zero Hop` Brand, `zero-hop` Repo, Single-Window Desktop App & Native Icons (`v2.13.1`):** Renamed GitHub repo to `https://github.com/f021930c/zero-hop` and standardized brand name to **`Zero Hop`** across Android (`app_name`, `Zero-Hop-Android.apk`, keeping `com.geckohardened.chromium` for in-place updates), Windows (`Zero-Hop-windows-x64.exe` built with `-H=windowsgui` — zero CMD window — + embedded `.ico` via `cmd/gen-icon` & `rsrc`), and macOS (`Zero Hop.app` with native `AppIcon.icns` in Apple Silicon & Intel `.dmg` installers). Unified desktop UX opens ONE isolated hardened browser window directly to the built-in Zero Hop Start Page / OTT Speed Dial / Tunnel Settings / Leak Audit (`--proxy-bypass-list=127.0.0.1;localhost`) and exits cleanly when closed.
@@ -30,5 +31,5 @@
 
 ## 3. GitHub Repository, Releases & Maintainer Setup
 - **Repository:** `https://github.com/f021930c/zero-hop` (Public)
-- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `Zero-Hop-Android.apk`, `Zero-Hop-GoogleTV.apk`, `Zero-Hop-windows-x64.exe`, `Zero-Hop-macOS-AppleSilicon.dmg`, `Zero-Hop-macOS-Intel.dmg`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/zero-hop-relay:latest` + `ghcr.io/f021930c/gecko-relay:latest` (`v2.14.1` / `latest`).
+- **Automated Downloads (`.github/workflows/release.yml`):** Publishes `Zero-Hop-Android.apk`, `Zero-Hop-GoogleTV.apk`, `Zero-Hop-windows-x64.exe`, `Zero-Hop-macOS-AppleSilicon.dmg`, `Zero-Hop-macOS-Intel.dmg`, `gecko-relay-windows-x64.exe`, `gecko-relay-linux-amd64`, `gecko-relay-linux-arm64`, `docker-compose.yml`, `SHA256SUMS.txt`, and `ghcr.io/f021930c/zero-hop-relay:latest` + `ghcr.io/f021930c/gecko-relay:latest` (`v2.14.2` / `latest`).
 - **Maintainer Mac Token Optimization:** **RTK (`v1.4.0`)** is active globally via `~/.gemini/config/plugins/rtk/hooks.json` (`PreToolUse` auto-rewriting shell commands for Antigravity + VS Code) and `~/.copilot/hooks/rtk-rewrite.json`, with `~/.local/bin/rtk-setup-remote <host>` for Remote-SSH Linux servers (idle Headroom proxy/MCP removed). Remind the user to run `/compact` after major milestones when a chat gets long.
