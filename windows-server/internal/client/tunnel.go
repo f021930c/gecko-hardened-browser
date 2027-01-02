@@ -32,7 +32,7 @@ const (
 	muxFrameWindow    byte = 0x06
 
 	muxHeaderSize           = 5
-	muxWindowUpdateMinBytes = 1024 * 1024 // 1 MiB credit replenish (4 MiB server window)
+	muxWindowUpdateMinBytes = 2 * 1024 * 1024 // 2 MiB credit replenish (8 MiB server window)
 )
 
 type StatusSnapshot struct {
@@ -539,7 +539,7 @@ func (c *ZeroHopClient) Snapshot() StatusSnapshot {
 	c.muxMu.Unlock()
 
 	if c.muxSupported.Load() {
-		st.Transport = fmt.Sprintf("/ws/mux (%d/2 sockets, 4MiB window)", aliveMux)
+		st.Transport = fmt.Sprintf("/ws/mux (%d/6 sockets, 8MiB window)", aliveMux)
 	} else {
 		st.Transport = "/ws/tunnel fallback"
 	}
@@ -774,7 +774,7 @@ func (c *ZeroHopClient) ensureMuxPool(ctx context.Context, cfg TunnelProfile) {
 	}
 	c.muxPool = live
 
-	for len(c.muxPool) < 2 && c.muxSupported.Load() && ctx.Err() == nil {
+	for len(c.muxPool) < 6 && c.muxSupported.Load() && ctx.Err() == nil {
 		ws, sendC, recvC, err := c.dialAuthenticatedWS(ctx, cfg, "/ws/mux")
 		if err != nil {
 			var httpErr *HTTPUpgradeError

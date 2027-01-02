@@ -149,6 +149,11 @@ func dialCheckedIPs(ctx context.Context, host string, port uint16, timeout time.
 		target := net.JoinHostPort(ip.String(), strconv.Itoa(int(port)))
 		conn, dErr := dialer.DialContext(ctx, "tcp", target)
 		if dErr == nil {
+			if tcpConn, ok := conn.(*net.TCPConn); ok {
+				_ = tcpConn.SetNoDelay(true)
+				_ = tcpConn.SetReadBuffer(1 << 20)
+				_ = tcpConn.SetWriteBuffer(1 << 20)
+			}
 			return conn, 0x00, nil
 		}
 		lastErr = dErr

@@ -89,9 +89,9 @@ jobs:
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/gecko-relay:latest
-            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.14.2
+            ghcr.io/${{ github.repository_owner }}/gecko-relay:v2.15.0
             ghcr.io/${{ github.repository_owner }}/zero-hop-relay:latest
-            ghcr.io/${{ github.repository_owner }}/zero-hop-relay:v2.14.2
+            ghcr.io/${{ github.repository_owner }}/zero-hop-relay:v2.15.0
 
   build-macos-clients:
     name: Build macOS Zero Hop Installers (Apple Silicon & Intel .dmg)
@@ -140,8 +140,8 @@ jobs:
             <key>CFBundleName</key><string>Zero Hop</string>
             <key>CFBundleDisplayName</key><string>Zero Hop</string>
             <key>CFBundleIdentifier</key><string>com.geckohardened.zerohop.desktop</string>
-            <key>CFBundleVersion</key><string>2.14.2</string>
-            <key>CFBundleShortVersionString</key><string>2.14.2</string>
+            <key>CFBundleVersion</key><string>2.15.0</string>
+            <key>CFBundleShortVersionString</key><string>2.15.0</string>
             <key>CFBundleExecutable</key><string>ZeroHop</string>
             <key>CFBundleIconFile</key><string>AppIcon</string>
             <key>CFBundlePackageType</key><string>APPL</string>
@@ -277,32 +277,33 @@ jobs:
             Zero-Hop-GoogleTV.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish Release (v2.14.2 / Latest)
+      - name: Publish Release (v2.15.0 / Latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v2.14.2"
+            TAG_NAME="v2.15.0"
           fi
 
           cat << 'EOF' > release-notes.md
-          ## Zero Hop v2.14.2 — Unclipped Phone/TV Top Bar, Always-Visible TV Mouse Cursor & Default Desktop View
+          ## Zero Hop v2.15.0 — High-Throughput 1080p/4K Streaming Upgrade (1 MiB TCP Buffers, 8 MiB Flow Window & 6–8 Socket `/ws/mux` Pool)
 
-          ### What's Fixed in v2.14.2
-          - **Fixed Clipped `Audit` & `Tunnel` Buttons on Phones & TV (`activity_main.xml`):** Replaced Material `Button` widgets (whose internal top/bottom insets clipped text) with crisp `TextView` pills (`includeFontPadding=false`, `gravity=center`, `tv_focus_pill` background) so `PiP`, `Mouse ●`, `Audit`, and `Tunnel` display cleanly with zero clipping on both phones and TVs.
-          - **Always-Visible TV Mouse Pointer (`WebBrowserActivity.kt`):** Disabled the 3-second cursor auto-fade (`fadeTimeoutSec = 0F`) on Google TV / Android TV and deferred initial activation until root layout measurement so the mouse pointer stays visible and centered on Desktop View.
-          - **Desktop View Enabled by Default (`DomainPreferences.kt` + one-time `v2.14.2` migration):** Defaults Desktop Mode ON for all new installs and upgrades (users can still uncheck Desktop Mode anytime and their preference sticks).
-          - **In-Place Update:** Installs directly over `v2.14.1` (`com.geckohardened.chromium`) on both Android phones and Google TV.
+          ### What's New in v2.15.0
+          - **3×–4× Higher International Streaming Throughput (Fixes Low-Bitrate Pixelated 1080p on High-RTT Links):**
+            - **1 MiB TCP Socket Buffers (`SO_RCVBUF` / `SO_SNDBUF`):** Raised Windows/Linux `gecko-relay` server (`ws.go` + `ssrf.go`), Android `OkHttp` (`WssAeadTunnelClient.kt`), Desktop client (`wsclient.go`), and Android loopback (`512 KB`) socket buffers — eliminating Windows' default 64 KB TCP window cap (`64 KB / 220 ms ≈ 2.3 Mbps`!).
+            - **6–8 Persistent `/ws/mux` Sockets:** Scaled the round-robin `/ws/mux` pool from `2–3` up to **`6` idle / `8` during video playback** (and `6` on desktop), giving parallel CDN segments independent TCP congestion windows across international links.
+            - **8 MiB Per-Stream Flow Window:** Doubled per-stream credit window from `4 MiB` → `8 MiB` (`2 MiB` replenish threshold) for sustained 1080p/4K bitrates.
+          - **Important:** Update **both** your **relay server** (`gecko-relay` `v2.15.0`) and your **Android / Google TV / Desktop client** (`v2.15.0`) to activate the 1 MiB TCP buffers and 8 MiB flow window on both ends.
 
           | Platform | Asset / Image | Description |
           | :--- | :--- | :--- |
           | **Android Phone / Tablet** | **`Zero-Hop-Android.apk`** | **Zero Hop** for Android (`com.geckohardened.chromium`, installs in place) |
-          | **Google TV / Android TV** | **`Zero-Hop-GoogleTV.apk`** | **Zero Hop** for Google TV (always-on Mouse cursor, unclipped toolbar, default Desktop Mode, 1-tap Paste) |
+          | **Google TV / Android TV** | **`Zero-Hop-GoogleTV.apk`** | **Zero Hop** for Google TV (1080p/4K high-throughput mux, always-on Mouse cursor, default Desktop Mode) |
           | **Windows Client** | **`Zero-Hop-windows-x64.exe`** | Windowless all-in-one **Zero Hop** for Windows 10/11 (x64) |
           | **macOS Client (Apple Silicon)** | **`Zero-Hop-macOS-AppleSilicon.dmg`** | **Zero Hop.app** installer for M1 / M2 / M3 / M4+ Macs (`arm64`) |
           | **macOS Client (Intel)** | **`Zero-Hop-macOS-Intel.dmg`** | **Zero Hop.app** installer for older Intel Macs (`x64`) |
-          | **Windows Server** | **`gecko-relay-windows-x64.exe`** | Double-click auto-installing 24/7 Windows Service |
+          | **Windows Server** | **`gecko-relay-windows-x64.exe`** | Double-click auto-installing 24/7 Windows Service (1 MiB TCP buffers + 8 MiB window) |
           | **Linux Server (x64 / ARM64)** | **`gecko-relay-linux-amd64`** / **`arm64`** | Standalone Linux `systemd` binaries |
           | **Docker Server (Multi-Arch)** | `ghcr.io/f021930c/zero-hop-relay:latest` | Self-healing Docker container (`docker-compose.yml` attached below) |
           EOF

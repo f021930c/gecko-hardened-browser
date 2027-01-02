@@ -85,6 +85,8 @@ func DialWS(ctx context.Context, rawURL string, headers http.Header) (*WSClientC
 	}
 	if tcpConn, ok := conn.(*net.TCPConn); ok {
 		_ = tcpConn.SetNoDelay(true)
+		_ = tcpConn.SetReadBuffer(1 << 20)
+		_ = tcpConn.SetWriteBuffer(1 << 20)
 	}
 
 	var keyBytes [16]byte

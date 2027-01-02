@@ -23,8 +23,8 @@ const (
 	muxFrameWindow    byte = 0x06
 
 	muxHeaderSize        = 5 // 4B streamID (uint32BE) + 1B frameType
-	muxStreamSendBufCap  = 64
-	muxInitialRecvWindow = 4 * 1024 * 1024 // 4 MiB per-stream credit window
+	muxStreamSendBufCap  = 128
+	muxInitialRecvWindow = 8 * 1024 * 1024 // 8 MiB per-stream credit window for high-RTT links
 )
 
 type muxStream struct {

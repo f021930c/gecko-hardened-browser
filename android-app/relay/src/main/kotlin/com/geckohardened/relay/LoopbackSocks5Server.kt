@@ -77,6 +77,10 @@ class LoopbackSocks5Server(
                 return
             }
             sock.tcpNoDelay = true
+            runCatching {
+                sock.receiveBufferSize = 512 * 1024
+                sock.sendBufferSize = 512 * 1024
+            }
             sock.soTimeout = 25_000
             val input = DataInputStream(sock.getInputStream())
             val output = sock.getOutputStream()

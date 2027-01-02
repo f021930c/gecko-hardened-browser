@@ -46,7 +46,7 @@ private const val MUX_FRAME_RESET: Byte = 0x04
 private const val MUX_FRAME_PING: Byte = 0x05
 private const val MUX_FRAME_WINDOW: Byte = 0x06
 private const val MUX_HEADER_SIZE = 5
-private const val MUX_WINDOW_UPDATE_THRESHOLD = 1024 * 1024 // 1 MiB credit replenish (4 MiB server window)
+private const val MUX_WINDOW_UPDATE_THRESHOLD = 2 * 1024 * 1024 // 2 MiB credit replenish (8 MiB server window)
 
 /**
  * Bidirectional encrypted TCP stream carried over either a multiplexed /ws/mux socket
@@ -350,6 +350,24 @@ class WssAeadTunnelClient {
         .followSslRedirects(false)
         .pingInterval(12, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        .socketFactory(object : javax.net.SocketFactory() {
+            private val delegate = getDefault()
+            private fun tune(s: java.net.Socket): java.net.Socket {
+                runCatching {
+                    s.tcpNoDelay = true
+                    s.receiveBufferSize = 1024 * 1024
+                    s.sendBufferSize = 1024 * 1024
+                }
+                return s
+            }
+            override fun createSocket() = tune(delegate.createSocket())
+            override fun createSocket(host: String?, port: Int) = tune(delegate.createSocket(host, port))
+            override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int) =
+                tune(delegate.createSocket(host, port, localHost, localPort))
+            override fun createSocket(host: java.net.InetAddress?, port: Int) = tune(delegate.createSocket(host, port))
+            override fun createSocket(address: java.net.InetAddress?, port: Int, localAddress: java.net.InetAddress?, localPort: Int) =
+                tune(delegate.createSocket(address, port, localAddress, localPort))
+        })
         .build()
 
     private class PreparedTunnel(
@@ -365,8 +383,8 @@ class WssAeadTunnelClient {
         }
     }
 
-    // Persistent /ws/mux pool (2 sockets idle, 3 while video plays) to eliminate
-    // per-stream TLS/WSS handshakes without single-socket TCP head-of-line blocking.
+    // Persistent /ws/mux pool (6 sockets idle, 8 while video plays) so high-RTT international
+    // links get 6-8 independent TCP congestion windows for crisp 1080p/4K streaming.
     private val muxConnections = CopyOnWriteArrayList<MuxConnection>()
     private val muxRoundRobin = AtomicInteger(0)
     private val muxDialMutex = Mutex()
@@ -390,15 +408,15 @@ class WssAeadTunnelClient {
     private var statusLoopJob: Job? = null
     private var activeStatusWs: WebSocket? = null
 
-    private fun targetMuxCount(): Int = if (videoStreamingActive.get()) 3 else 2
-    private fun targetTunnelPoolSize(): Int = if (videoStreamingActive.get()) 6 else 3
+    private fun targetMuxCount(): Int = if (videoStreamingActive.get()) 8 else 6
+    private fun targetTunnelPoolSize(): Int = if (videoStreamingActive.get()) 8 else 4
 
     fun currentConfig(): TunnelEndpointConfig? = activeConfig
 
     fun muxStatusSummary(): String {
         val aliveMux = muxConnections.count { it.isAlive() }
         return if (muxSupported.get()) {
-            "/ws/mux ($aliveMux/${targetMuxCount()} sockets, 4MiB window)"
+            "/ws/mux ($aliveMux/${targetMuxCount()} sockets, 8MiB window)"
         } else {
             "/ws/tunnel fallback (${tunnelPool.size}/${targetTunnelPoolSize()} pooled)"
         }

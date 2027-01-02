@@ -64,6 +64,8 @@ func Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, error) {
 	}
 	if tcpConn, ok := rawConn.(*net.TCPConn); ok {
 		_ = tcpConn.SetNoDelay(true)
+		_ = tcpConn.SetReadBuffer(1 << 20)
+		_ = tcpConn.SetWriteBuffer(1 << 20)
 	}
 
 	sum := sha1.Sum([]byte(key + wsGUID))
